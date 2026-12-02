@@ -1,0 +1,1040 @@
+package com.oneplusguard.app.ui.components
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DeveloperBoard
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.oneplusguard.app.BuildConfig
+import com.oneplusguard.app.data.AppLanguage
+import com.oneplusguard.app.data.BackupPartitionItem
+import com.oneplusguard.app.data.CommonPartitions
+import com.oneplusguard.app.data.FlashJobItem
+import com.oneplusguard.app.data.LogLevel
+import com.oneplusguard.app.data.PowerAction
+import com.oneplusguard.app.data.RootUtils
+import com.oneplusguard.app.data.ThemeMode
+import com.oneplusguard.app.ui.i18n.AppI18n
+import com.oneplusguard.app.ui.theme.AquamorphicTheme
+import com.oneplusguard.app.viewmodel.FlashLogState
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsBottomSheet(
+    themeMode: ThemeMode,
+    language: AppLanguage,
+    onSelectThemeMode: (ThemeMode) -> Unit,
+    onSelectLanguage: (AppLanguage) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = AquamorphicTheme.colors
+    val strings = AppI18n.strings
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = colors.cardSurface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(
+                text = strings.settingsTitle,
+                fontSize = 19.sp,
+                fontWeight = FontWeight.Bold,
+                color = colors.textPrimary
+            )
+
+            // Theme Mode Segmented Control
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = strings.appearanceLabel,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.textSecondary
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(50))
+                        .background(colors.secondarySurface)
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    val options = listOf(
+                        ThemeMode.SYSTEM to strings.themeAuto,
+                        ThemeMode.LIGHT to strings.themeLight,
+                        ThemeMode.DARK to strings.themeDark
+                    )
+                    options.forEach { (mode, label) ->
+                        val selected = themeMode == mode
+                        val bg by animateColorAsState(
+                            if (selected) colors.cardSurface else Color.Transparent,
+                            label = "theme_bg"
+                        )
+                        val txt by animateColorAsState(
+                            if (selected) colors.primary else colors.textSecondary,
+                            label = "theme_txt"
+                        )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(50))
+                                .background(bg)
+                                .clickable { onSelectThemeMode(mode) }
+                                .padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 13.sp,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                color = txt,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Language Segmented Control
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = strings.languageLabel,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.textSecondary
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(50))
+                        .background(colors.secondarySurface)
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    val langs = listOf(
+                        AppLanguage.VI to strings.langVietnamese,
+                        AppLanguage.EN to strings.langEnglish
+                    )
+                    langs.forEach { (lang, label) ->
+                        val selected = language == lang
+                        val bg by animateColorAsState(
+                            if (selected) colors.cardSurface else Color.Transparent,
+                            label = "lang_bg"
+                        )
+                        val txt by animateColorAsState(
+                            if (selected) colors.primary else colors.textSecondary,
+                            label = "lang_txt"
+                        )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(50))
+                                .background(bg)
+                                .clickable { onSelectLanguage(lang) }
+                                .padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 13.sp,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                color = txt,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider(color = colors.cardBorder, thickness = 1.dp)
+
+            // Info Footer
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(colors.secondarySurface.copy(alpha = 0.65f))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(strings.appVersionLabel, fontSize = 12.sp, color = colors.textSecondary)
+                    Text(
+                        text = "v${BuildConfig.VERSION_NAME}",
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.textPrimary
+                    )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(strings.backupFolderLabel, fontSize = 12.sp, color = colors.textSecondary)
+                    Text(
+                        text = "/sdcard/OnePlus Guard/Backup/",
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace,
+                        color = colors.primary
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ExtraPartitionsBottomSheet(
+    extraPartitions: List<BackupPartitionItem>,
+    isLoading: Boolean,
+    onAddPartition: (BackupPartitionItem) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = AquamorphicTheme.colors
+    val strings = AppI18n.strings
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = colors.cardSurface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = strings.extraPartitionsTitle,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.textPrimary
+                )
+                Text(
+                    text = strings.extraPartitionsSubtitle,
+                    fontSize = 12.sp,
+                    color = colors.textSecondary
+                )
+            }
+
+            if (isLoading) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(140.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = colors.primary)
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(extraPartitions, key = { it.blockPath }) { item ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(colors.secondarySurface)
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = item.blockName,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = colors.textPrimary
+                                )
+                                Text(
+                                    text = RootUtils.formatBytes(item.sizeBytes),
+                                    fontSize = 12.sp,
+                                    color = colors.textSecondary
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = colors.primaryContainer,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .clickable { onAddPartition(item) }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Add,
+                                        contentDescription = null,
+                                        tint = colors.primary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = strings.addPartition,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colors.primary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PowerMenuBottomSheet(
+    isRooted: Boolean,
+    onDismiss: () -> Unit,
+    onExecutePower: (PowerAction) -> Unit
+) {
+    val colors = AquamorphicTheme.colors
+    val strings = AppI18n.strings
+    var confirmEdl by remember { mutableStateOf(false) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = colors.cardSurface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (!confirmEdl) {
+                Text(
+                    text = strings.powerMenuTitle,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.textPrimary
+                )
+
+                PowerAction.entries.forEach { action ->
+                    val accent = if (action.isDangerous) colors.danger else colors.primary
+                    val icon = when (action) {
+                        PowerAction.REBOOT -> Icons.Rounded.RestartAlt
+                        PowerAction.FASTBOOTD -> Icons.Rounded.Build
+                        PowerAction.BOOTLOADER -> Icons.Rounded.DeveloperBoard
+                        PowerAction.EDL -> Icons.Rounded.WarningAmber
+                    }
+                    val title = when (action) {
+                        PowerAction.REBOOT -> strings.rebootTitle
+                        PowerAction.FASTBOOTD -> strings.fastbootdTitle
+                        PowerAction.BOOTLOADER -> strings.bootloaderTitle
+                        PowerAction.EDL -> strings.edlTitle
+                    }
+                    val subtitle = when (action) {
+                        PowerAction.REBOOT -> strings.rebootSubtitle
+                        PowerAction.FASTBOOTD -> strings.fastbootdSubtitle
+                        PowerAction.BOOTLOADER -> strings.bootloaderSubtitle
+                        PowerAction.EDL -> strings.edlSubtitle
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(
+                                if (action.isDangerous) colors.danger.copy(alpha = 0.08f)
+                                else colors.secondarySurface
+                            )
+                            .clickable(enabled = isRooted) {
+                                if (action == PowerAction.EDL) {
+                                    confirmEdl = true
+                                } else {
+                                    onDismiss()
+                                    onExecutePower(action)
+                                }
+                            }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(accent.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = accent,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = title,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (action.isDangerous) colors.danger else colors.textPrimary
+                            )
+                            Text(
+                                text = subtitle,
+                                fontSize = 12.sp,
+                                color = colors.textSecondary
+                            )
+                        }
+                    }
+                }
+            } else {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.WarningAmber,
+                        contentDescription = null,
+                        tint = colors.danger,
+                        modifier = Modifier.size(26.dp)
+                    )
+                    Text(
+                        text = strings.confirmEdlTitle,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.danger
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(colors.danger.copy(alpha = 0.10f))
+                        .padding(14.dp)
+                ) {
+                    Text(
+                        text = strings.confirmEdlBody,
+                        fontSize = 13.sp,
+                        color = colors.textPrimary,
+                        lineHeight = 19.sp
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { confirmEdl = false },
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                    ) {
+                        Text(strings.back, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                    }
+                    Button(
+                        onClick = {
+                            onDismiss()
+                            onExecutePower(PowerAction.EDL)
+                        },
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = colors.danger,
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier
+                            .weight(1.2f)
+                            .height(48.dp)
+                    ) {
+                        Text(strings.enterEdlNow, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PartitionPickerBottomSheet(
+    currentPartition: String,
+    onDismiss: () -> Unit,
+    onSelectPartition: (String) -> Unit
+) {
+    val colors = AquamorphicTheme.colors
+    val strings = AppI18n.strings
+    var customInput by remember { mutableStateOf("") }
+    val isCustomValid = RootUtils.isValidPartitionName(customInput.trim())
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = colors.cardSurface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = strings.pickTargetPartitionTitle,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = colors.textPrimary
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                CommonPartitions.presets.forEach { preset ->
+                    val isSelected = preset == currentPartition
+                    val isAbl = preset == "abl"
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(
+                                if (isSelected) colors.primaryContainer else colors.secondarySurface
+                            )
+                            .clickable {
+                                onSelectPartition(preset)
+                                onDismiss()
+                            }
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = preset,
+                            fontSize = 15.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            fontFamily = FontFamily.Monospace,
+                            color = if (isSelected) colors.primary else colors.textPrimary
+                        )
+                        if (isAbl) {
+                            Text(
+                                text = strings.bootloaderCaution,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.danger
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Text(
+                text = strings.customPartitionHint,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                color = colors.textSecondary
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = customInput,
+                    onValueChange = { customInput = it },
+                    placeholder = { Text(strings.customPartitionPlaceholder, fontSize = 14.sp) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.weight(1f)
+                )
+                Button(
+                    onClick = {
+                        onSelectPartition(customInput.trim())
+                        onDismiss()
+                    },
+                    enabled = isCustomValid,
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.primary),
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp)
+                ) {
+                    Text(strings.pick, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ConfirmFlashBottomSheet(
+    jobs: List<FlashJobItem>,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    val colors = AquamorphicTheme.colors
+    val strings = AppI18n.strings
+    val hasDangerous = jobs.any { it.isDangerous }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = colors.cardSurface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text(
+                text = strings.confirmFlashTitle(jobs.size),
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = colors.textPrimary
+            )
+
+            if (hasDangerous) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(colors.danger.copy(alpha = 0.12f))
+                        .padding(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.WarningAmber,
+                        contentDescription = null,
+                        tint = colors.danger,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Text(
+                        text = strings.ablWarningBody,
+                        fontSize = 13.sp,
+                        color = colors.danger,
+                        lineHeight = 18.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                jobs.forEach { job ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(colors.secondarySurface)
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "${job.partition}${job.slotSuffix}",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = FontFamily.Monospace,
+                                color = if (job.isDangerous) colors.danger else colors.primary
+                            )
+                            Text(
+                                text = RootUtils.formatBytes(job.sizeBytes),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = colors.textSecondary
+                            )
+                        }
+                        Text(
+                            text = "${strings.fileLabel} ${job.displayName}",
+                            fontSize = 12.sp,
+                            color = colors.textPrimary
+                        )
+                        if (!job.sha256.isNullOrBlank()) {
+                            Text(
+                                text = "SHA-256: ${RootUtils.formatShaMiddleEllipsis(job.sha256)}",
+                                fontSize = 11.sp,
+                                fontFamily = FontFamily.Monospace,
+                                color = colors.textSecondary
+                            )
+                        }
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(1.dp, colors.cardBorder),
+                    modifier = Modifier
+                        .weight(0.9f)
+                        .height(50.dp)
+                ) {
+                    Text(
+                        text = strings.cancel,
+                        color = colors.textPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+                Button(
+                    onClick = onConfirm,
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (hasDangerous) colors.danger else colors.primary,
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier
+                        .weight(1.4f)
+                        .height(50.dp)
+                ) {
+                    Text(
+                        text = strings.confirmAndFlash,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FlashLogBottomSheet(
+    state: FlashLogState,
+    onDismiss: () -> Unit,
+    onCopyLog: (String) -> Unit,
+    onRebootNow: () -> Unit
+) {
+    val colors = AquamorphicTheme.colors
+    val strings = AppI18n.strings
+    val context = LocalContext.current
+    val listState = rememberLazyListState()
+    var confirmReboot by remember { mutableStateOf(false) }
+
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { targetValue ->
+            if (state.isRunning && targetValue == SheetValue.Hidden) false else true
+        }
+    )
+
+    LaunchedEffect(state.logs.size) {
+        if (state.logs.isNotEmpty()) {
+            listState.animateScrollToItem(state.logs.lastIndex)
+        }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = { if (!state.isRunning) onDismiss() },
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = colors.cardSurface,
+        dragHandle = if (state.isRunning) null else {
+            {
+                Box(
+                    modifier = Modifier
+                        .padding(vertical = 12.dp)
+                        .width(36.dp)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(colors.cardBorder)
+                )
+            }
+        }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(top = if (state.isRunning) 18.dp else 0.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (!state.isRunning) {
+                    Icon(
+                        imageVector = if (state.isSuccess) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline,
+                        contentDescription = null,
+                        tint = if (state.isSuccess) colors.success else colors.danger,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = state.title,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.textPrimary
+                    )
+                    Text(
+                        text = state.stepLabel,
+                        fontSize = 12.sp,
+                        color = colors.textSecondary
+                    )
+                }
+            }
+
+            LinearProgressIndicator(
+                progress = { state.progress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(50)),
+                color = when {
+                    state.isRunning -> colors.primary
+                    state.isSuccess -> colors.success
+                    else -> colors.danger
+                },
+                trackColor = colors.secondarySurface,
+                strokeCap = StrokeCap.Round
+            )
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(290.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(colors.terminalBg)
+            ) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 12.dp, end = 44.dp, top = 12.dp, bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    items(state.logs) { line ->
+                        val lineColor = when (line.level) {
+                            LogLevel.INFO -> Color(0xFFE5E7EB)
+                            LogLevel.SUCCESS -> Color(0xFF34D399)
+                            LogLevel.WARNING -> Color(0xFFFBBF24)
+                            LogLevel.ERROR -> Color(0xFFF87171)
+                        }
+                        Text(
+                            text = "[${line.timestamp}] ${line.message}",
+                            fontSize = 12.sp,
+                            fontFamily = FontFamily.Monospace,
+                            color = lineColor,
+                            lineHeight = 16.sp
+                        )
+                    }
+                }
+
+                IconButton(
+                    onClick = {
+                        val fullText = state.logs.joinToString("\n") { "[${it.timestamp}] ${it.message}" }
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("OnePlus Guard Log", fullText))
+                        onCopyLog(strings.copiedLogToast)
+                    },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp)
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.12f))
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ContentCopy,
+                        contentDescription = strings.copyLog,
+                        tint = Color.White,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+
+            if (!state.isRunning) {
+                if (confirmReboot) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { confirmReboot = false },
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier
+                                .weight(0.9f)
+                                .height(48.dp)
+                        ) {
+                            Text(strings.cancel, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                        }
+                        Button(
+                            onClick = onRebootNow,
+                            shape = RoundedCornerShape(50),
+                            colors = ButtonDefaults.buttonColors(containerColor = colors.primary),
+                            modifier = Modifier
+                                .weight(1.4f)
+                                .height(48.dp)
+                        ) {
+                            Text(strings.confirmReboot, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        FilledTonalButton(
+                            onClick = onDismiss,
+                            shape = RoundedCornerShape(50),
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = colors.secondarySurface,
+                                contentColor = colors.textPrimary
+                            ),
+                            contentPadding = PaddingValues(horizontal = 12.dp),
+                            modifier = Modifier
+                                .weight(if (state.showRebootButton) 0.85f else 1f)
+                                .height(50.dp)
+                        ) {
+                            Text(
+                                text = strings.close,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+
+                        if (state.showRebootButton) {
+                            Button(
+                                onClick = { confirmReboot = true },
+                                shape = RoundedCornerShape(50),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = colors.primary,
+                                    contentColor = Color.White
+                                ),
+                                contentPadding = PaddingValues(horizontal = 14.dp),
+                                modifier = Modifier
+                                    .weight(1.45f)
+                                    .height(50.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.PowerSettingsNew,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = strings.reboot,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
+                Text(
+                    text = strings.doNotTurnOffScreen,
+                    fontSize = 12.sp,
+                    color = colors.warning,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
+    }
+}
