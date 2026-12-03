@@ -14,8 +14,9 @@ data class AppStrings(
     val settings: String,
     val powerOptions: String,
 
-    // 4 Tabs
+    // 5 Tabs
     val tabDevice: String,
+    val tabUpdates: String,
     val tabPostOta: String,
     val tabBackup: String,
     val tabManual: String,
@@ -137,6 +138,7 @@ val ViStrings = AppStrings(
     powerOptions = "Tùy chọn nguồn",
 
     tabDevice = "Thiết bị",
+    tabUpdates = "Cập nhật",
     tabPostOta = "Sau OTA",
     tabBackup = "Sao lưu",
     tabManual = "Thủ công",
@@ -152,7 +154,7 @@ val ViStrings = AppStrings(
     vabOtaPrefix = "Cơ chế VAB / OTA",
 
     postOtaTitle = { slot -> "Flash sau OTA ($slot)" },
-    postOtaSubtitle = "Tự xác định khe chờ • Giữ Fastboot, Root & TWRP",
+    postOtaSubtitle = "Fix lỗi mất Fastboot trên ColorOS 17,\nkhông mất Root và TWRP.",
     loadLatestBackup = "Nạp từ bản sao lưu gần nhất",
     bootloaderTag = "Bootloader",
     noFileSelected = "Chưa chọn tệp",
@@ -250,6 +252,7 @@ val EnStrings = AppStrings(
     powerOptions = "Power Menu",
 
     tabDevice = "Device",
+    tabUpdates = "Updates",
     tabPostOta = "Post-OTA",
     tabBackup = "Backup",
     tabManual = "Manual",
@@ -265,7 +268,7 @@ val EnStrings = AppStrings(
     vabOtaPrefix = "VAB / OTA Status",
 
     postOtaTitle = { slot -> "Post-OTA Flash ($slot)" },
-    postOtaSubtitle = "Auto-targets Inactive Slot • Keeps Fastboot & Root",
+    postOtaSubtitle = "Fix Fastboot loss on ColorOS 17,\npreserve Root and TWRP.",
     loadLatestBackup = "Load from Latest Backup",
     bootloaderTag = "Bootloader",
     noFileSelected = "No file selected",

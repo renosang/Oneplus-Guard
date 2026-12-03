@@ -48,7 +48,10 @@ class MainActivity : ComponentActivity() {
             }
 
             CompositionLocalProvider(LocalAppStrings provides stringsFor(state.language)) {
-                OneplusGuardTheme(darkTheme = useDarkTheme) {
+                OneplusGuardTheme(
+                    darkTheme = useDarkTheme,
+                    amoledDark = state.amoledDark
+                ) {
                     MainScreen(viewModel = viewModel)
                 }
             }

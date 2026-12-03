@@ -59,6 +59,13 @@ private val DarkAquamorphicColors = AquamorphicColors(
     terminalBg = Color(0xFF0D0D0F)
 )
 
+private val AmoledAquamorphicColors = DarkAquamorphicColors.copy(
+    background = Color(0xFF000000),
+    cardSurface = Color(0xFF0E0E10),
+    secondarySurface = Color(0xFF1A1A1E),
+    cardBorder = Color(0xFF222226)
+)
+
 val LocalAquamorphicColors = staticCompositionLocalOf { LightAquamorphicColors }
 
 object AquamorphicTheme {
@@ -69,9 +76,14 @@ object AquamorphicTheme {
 @Composable
 fun OneplusGuardTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    amoledDark: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val aquaColors = if (darkTheme) DarkAquamorphicColors else LightAquamorphicColors
+    val aquaColors = when {
+        darkTheme && amoledDark -> AmoledAquamorphicColors
+        darkTheme -> DarkAquamorphicColors
+        else -> LightAquamorphicColors
+    }
 
     val materialScheme = if (darkTheme) {
         darkColorScheme(

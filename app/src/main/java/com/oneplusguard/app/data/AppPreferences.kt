@@ -37,9 +37,29 @@ class AppPreferences(context: Context) {
         prefs.edit().putString(KEY_LANGUAGE, language.name).apply()
     }
 
+    fun isAmoledDark(): Boolean = prefs.getBoolean(KEY_AMOLED_DARK, false)
+
+    fun setAmoledDark(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AMOLED_DARK, enabled).apply()
+    }
+
+    fun isAutoArbDetection(): Boolean = prefs.getBoolean(KEY_AUTO_ARB, true)
+
+    fun setAutoArbDetection(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AUTO_ARB, enabled).apply()
+    }
+
+    fun isHapticEnabled(): Boolean = prefs.getBoolean(KEY_HAPTIC, true)
+
+    fun setHapticEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_HAPTIC, enabled).apply()
+    }
+
     companion object {
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_LANGUAGE = "app_language"
+        private const val KEY_AMOLED_DARK = "amoled_dark"
+        private const val KEY_AUTO_ARB = "auto_arb_detection"
+        private const val KEY_HAPTIC = "haptic_enabled"
     }
 }
-

@@ -16,12 +16,15 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -207,7 +210,7 @@ fun DeviceDashboardContent(
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // 1. Hero Card with OnePlus Vector Illustration + Settings trigger
         AquamorphicCard {
@@ -219,15 +222,16 @@ fun DeviceDashboardContent(
                 // Left: Framed Vector Smartphone Silhouette
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(20.dp))
+                        .clip(RoundedCornerShape(18.dp))
                         .background(heroGradient)
-                        .border(1.dp, colors.primary.copy(alpha = 0.18f), RoundedCornerShape(20.dp))
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                        .border(1.dp, colors.primary.copy(alpha = 0.18f), RoundedCornerShape(18.dp))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     OnePlusPhoneVector(
                         accentColor = colors.primary,
-                        frameColor = colors.textPrimary
+                        frameColor = colors.textPrimary,
+                        modifier = Modifier.size(width = 54.dp, height = 90.dp)
                     )
                 }
 
@@ -389,17 +393,25 @@ fun DeviceDashboardContent(
                     label = strings.rootProviderLabel,
                     value = info.rootMethod,
                     subtitle = info.rootVersion.takeIf { it.isNotBlank() },
+                    singleLineValue = true,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
                 )
+                val otaTileLabel = if (language == AppLanguage.VI) "Hỗ trợ Virtual A/B" else "Virtual A/B Support"
+                val otaTileValue = when (info.vabStatus.state) {
+                    VabState.IDLE -> if (language == AppLanguage.VI) "Không có tiến trình merge" else "No active merge process"
+                    VabState.OTA_PENDING_REBOOT -> if (language == AppLanguage.VI) "OTA chờ khởi động lại" else "OTA pending reboot"
+                    VabState.MERGING -> if (language == AppLanguage.VI) "Đang hợp nhất phân vùng" else "Merging partitions"
+                    VabState.UNKNOWN -> info.vabStatus.label
+                }
                 HardwareSpecTile(
                     icon = Icons.Rounded.SystemUpdate,
                     iconTint = vabColor,
-                    label = strings.otaMechanismLabel,
-                    value = info.vabStatus.label,
-                    subtitle = info.vabStatus.detail,
+                    label = otaTileLabel,
+                    value = otaTileValue,
                     valueColor = vabColor,
+                    singleLineValue = false,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
@@ -409,10 +421,10 @@ fun DeviceDashboardContent(
 
         // 3. Visual Slot Status Card
         AquamorphicCard {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = strings.slotStatusHeader,
-                    fontSize = 12.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.6.sp,
                     color = colors.textSecondary
@@ -426,10 +438,10 @@ fun DeviceDashboardContent(
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(RoundedCornerShape(14.dp))
                             .background(colors.secondarySurface)
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(
                             text = strings.activeSlotLabel,
@@ -440,7 +452,7 @@ fun DeviceDashboardContent(
                         )
                         Text(
                             text = info.formatSlotName(info.activeSlot, language),
-                            fontSize = 18.sp,
+                            fontSize = 17.sp,
                             fontWeight = FontWeight.Bold,
                             color = colors.textPrimary
                         )
@@ -448,7 +460,7 @@ fun DeviceDashboardContent(
 
                     Box(
                         modifier = Modifier
-                            .size(30.dp)
+                            .size(28.dp)
                             .clip(CircleShape)
                             .background(colors.primaryContainer),
                         contentAlignment = Alignment.Center
@@ -457,18 +469,18 @@ fun DeviceDashboardContent(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                             contentDescription = null,
                             tint = colors.primary,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(15.dp)
                         )
                     }
 
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(RoundedCornerShape(14.dp))
                             .background(colors.primaryContainer)
-                            .border(1.dp, colors.highlightBorder, RoundedCornerShape(16.dp))
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                            .border(1.dp, colors.highlightBorder, RoundedCornerShape(14.dp))
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(
                             text = strings.targetInactiveSlotLabel,
@@ -480,7 +492,7 @@ fun DeviceDashboardContent(
                         )
                         Text(
                             text = info.formatSlotName(info.inactiveSlot, language),
-                            fontSize = 18.sp,
+                            fontSize = 17.sp,
                             fontWeight = FontWeight.Bold,
                             color = colors.primary
                         )
@@ -504,20 +516,20 @@ private fun HardwareSpecTile(
 ) {
     val colors = AquamorphicTheme.colors
     Surface(
-        modifier = modifier.heightIn(min = 120.dp),
+        modifier = modifier.heightIn(min = 96.dp),
         shape = RoundedCornerShape(20.dp),
         color = colors.cardSurface,
         border = BorderStroke(1.dp, colors.cardBorder),
         shadowElevation = 0.dp
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(32.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .size(30.dp)
+                    .clip(RoundedCornerShape(9.dp))
                     .background(iconTint.copy(alpha = 0.12f)),
                 contentAlignment = Alignment.Center
             ) {
@@ -525,10 +537,10 @@ private fun HardwareSpecTile(
                     imageVector = icon,
                     contentDescription = null,
                     tint = iconTint,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(17.dp)
                 )
             }
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = label,
                     fontSize = 11.sp,
@@ -538,13 +550,13 @@ private fun HardwareSpecTile(
                 )
                 Text(
                     text = value,
-                    fontSize = if (singleLineValue) 13.sp else 13.5.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = valueColor ?: colors.textPrimary,
                     maxLines = if (singleLineValue) 1 else 2,
                     softWrap = !singleLineValue,
                     overflow = TextOverflow.Ellipsis,
-                    lineHeight = 17.sp
+                    lineHeight = 16.sp
                 )
                 if (!subtitle.isNullOrBlank()) {
                     Text(
@@ -552,9 +564,9 @@ private fun HardwareSpecTile(
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Normal,
                         color = colors.textSecondary,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        lineHeight = 15.sp
+                        lineHeight = 14.sp
                     )
                 }
             }
@@ -586,14 +598,14 @@ fun PostOtaFlashCard(
     }
 
     AquamorphicCard(modifier = modifier, highlighted = true) {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
+                        .size(36.dp)
                         .clip(CircleShape)
                         .background(colors.primaryContainer),
                     contentAlignment = Alignment.Center
@@ -602,20 +614,21 @@ fun PostOtaFlashCard(
                         imageVector = Icons.Rounded.Shield,
                         contentDescription = null,
                         tint = colors.primary,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(19.dp)
                     )
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = strings.postOtaTitle(targetSlotDisplay),
-                        fontSize = 17.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = colors.textPrimary
                     )
                     Text(
                         text = strings.postOtaSubtitle,
                         fontSize = 12.sp,
-                        color = colors.textSecondary
+                        color = colors.textSecondary,
+                        lineHeight = 16.sp
                     )
                 }
             }
@@ -629,18 +642,20 @@ fun PostOtaFlashCard(
                     containerColor = colors.primaryContainer,
                     contentColor = colors.primary
                 ),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                modifier = Modifier.fillMaxWidth()
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(42.dp)
             ) {
                 Icon(
                     imageVector = Icons.Rounded.History,
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(17.dp)
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = strings.loadLatestBackup,
-                    fontSize = 14.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     softWrap = false,
@@ -650,8 +665,8 @@ fun PostOtaFlashCard(
 
             HorizontalDivider(color = colors.cardBorder, thickness = 1.dp)
 
-            // 3 Configurable 2-Tier Partition Cards
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // 3 Compact Partition Cards (fits cleanly above Floating NavBar)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 GuardPartition.entries.forEach { part ->
                     val meta = profile[part]
                     val isConfigured = meta != null
@@ -661,12 +676,11 @@ fun PostOtaFlashCard(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(18.dp))
+                            .clip(RoundedCornerShape(16.dp))
                             .background(colors.secondarySurface.copy(alpha = 0.65f))
-                            .padding(horizontal = 12.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        // Tier 1: Checkbox + Filename + Pick/Clear
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
@@ -679,19 +693,42 @@ fun PostOtaFlashCard(
                                     checkedColor = colors.primary,
                                     checkmarkColor = Color.White
                                 ),
-                                modifier = Modifier.size(34.dp)
+                                modifier = Modifier.size(30.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = part.defaultFileName,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.Monospace,
-                                color = colors.textPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = part.defaultFileName,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = colors.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (part.isDangerous) {
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = colors.danger.copy(alpha = 0.14f)
+                                    ) {
+                                        Text(
+                                            text = strings.bootloaderTag,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = colors.danger,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                            }
                             Surface(
                                 shape = RoundedCornerShape(50),
                                 color = colors.cardSurface,
@@ -702,83 +739,64 @@ fun PostOtaFlashCard(
                             ) {
                                 Text(
                                     text = if (isConfigured) strings.change else strings.pick,
-                                    fontSize = 12.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = colors.primary,
                                     maxLines = 1,
                                     softWrap = false,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                 )
                             }
                             if (isConfigured) {
                                 IconButton(
                                     onClick = { onClearPartitionFile(part) },
                                     enabled = !isBusy,
-                                    modifier = Modifier.size(30.dp)
+                                    modifier = Modifier.size(28.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Close,
                                         contentDescription = strings.clearFile,
                                         tint = colors.textSecondary,
-                                        modifier = Modifier.size(16.dp)
+                                        modifier = Modifier.size(15.dp)
                                     )
                                 }
                             }
                         }
-
-                        // Tier 2: Badges + Description + SHA-256 Pill
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            if (meta != null) {
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = colors.cardSurface
-                                ) {
-                                    Text(
-                                        text = "${strings.sizePrefix} ${RootUtils.formatBytes(meta.sizeBytes)}",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = colors.textSecondary,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                                    )
-                                }
-                            }
-                            if (part.isDangerous) {
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = colors.danger.copy(alpha = 0.14f)
-                                ) {
-                                    Text(
-                                        text = strings.bootloaderTag,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = colors.danger,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        Text(
-                            text = if (meta != null) meta.source else partDesc,
-                            fontSize = 12.sp,
-                            color = colors.textSecondary,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            lineHeight = 16.sp
-                        )
 
                         if (meta != null) {
-                            ShaCopyPill(
-                                hash = meta.sha256,
-                                placeholder = strings.shaNotScanned,
-                                onClick = { onCopySha256(part.defaultFileName, meta.sha256) }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(colors.cardSurface.copy(alpha = 0.85f))
+                                    .clickable { onCopySha256(part.defaultFileName, meta.sha256) }
+                                    .padding(horizontal = 9.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "${RootUtils.formatBytes(meta.sizeBytes)} • SHA: ${RootUtils.formatShaMiddleEllipsis(meta.sha256)}",
+                                    fontSize = 11.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = colors.primary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Icon(
+                                    imageVector = Icons.Rounded.ContentCopy,
+                                    contentDescription = "Copy SHA-256",
+                                    tint = colors.primary.copy(alpha = 0.75f),
+                                    modifier = Modifier.size(13.dp)
+                                )
+                            }
+                        } else {
+                            Text(
+                                text = partDesc,
+                                fontSize = 11.sp,
+                                color = colors.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -799,12 +817,12 @@ fun PostOtaFlashCard(
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
+                    .height(48.dp)
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Bolt,
                     contentDescription = null,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(19.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
@@ -813,7 +831,7 @@ fun PostOtaFlashCard(
                     } else {
                         strings.pickOrLoadToFlash
                     },
-                    fontSize = 15.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     softWrap = false,
@@ -824,7 +842,6 @@ fun PostOtaFlashCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BackupScannerCard(
     deviceInfo: DeviceInfo,
@@ -834,7 +851,6 @@ fun BackupScannerCard(
     isScanningSha: Boolean,
     isBusy: Boolean,
     onRescan: () -> Unit,
-    onScanSha: () -> Unit,
     onToggleSelectAll: (Boolean) -> Unit,
     onTogglePartition: (String, Boolean) -> Unit,
     onBackupSingle: (BackupPartitionItem) -> Unit,
@@ -850,21 +866,31 @@ fun BackupScannerCard(
     val activeSlotBadge = deviceInfo.formatSlotName(deviceInfo.activeSlot, language).uppercase()
 
     AquamorphicCard(modifier = modifier) {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            // Header: SAO LƯU PHÂN VÙNG + [KHE B] Tag
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            // ── PINNED HEADER ────────────────────────────────────────────────
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
-                        text = strings.backupSectionTitle,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.4.sp,
-                        color = colors.textPrimary
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = strings.backupSectionTitle,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.4.sp,
+                            color = colors.textPrimary
+                        )
+                        Text(
+                            text = strings.backupDetectedCount(partitions.size),
+                            fontSize = 11.sp,
+                            color = colors.textSecondary
+                        )
+                    }
                     Surface(
                         shape = RoundedCornerShape(50),
                         color = colors.primaryContainer
@@ -880,330 +906,306 @@ fun BackupScannerCard(
                         )
                     }
                 }
-                Text(
-                    text = strings.backupDetectedCount(partitions.size),
-                    fontSize = 12.sp,
-                    color = colors.textSecondary
-                )
-            }
 
-            // Toolbar: Quét lại | Tính mã SHA | Chọn tất cả
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                FilledTonalButton(
-                    onClick = onRescan,
-                    enabled = deviceInfo.isRooted && !isScanningPartitions && !isBusy,
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = colors.secondarySurface,
-                        contentColor = colors.textPrimary
-                    ),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                    modifier = Modifier.weight(0.95f)
+                // Compact 2-button toolbar: Quét lại | Chọn tất cả (SHA auto-computes!)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Refresh,
-                        contentDescription = null,
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = strings.rescan,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                FilledTonalButton(
-                    onClick = onScanSha,
-                    enabled = deviceInfo.isRooted && partitions.isNotEmpty() && !isScanningSha && !isBusy,
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = colors.primaryContainer,
-                        contentColor = colors.primary
-                    ),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                    modifier = Modifier.weight(1.2f)
-                ) {
-                    if (isScanningSha) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(14.dp),
-                            strokeWidth = 2.dp,
-                            color = colors.primary
-                        )
-                    } else {
+                    FilledTonalButton(
+                        onClick = onRescan,
+                        enabled = deviceInfo.isRooted && !isScanningPartitions && !isBusy,
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = colors.secondarySurface,
+                            contentColor = colors.textPrimary
+                        ),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(36.dp)
+                    ) {
                         Icon(
-                            imageVector = Icons.Rounded.Fingerprint,
+                            imageVector = Icons.Rounded.Refresh,
                             contentDescription = null,
                             modifier = Modifier.size(15.dp)
                         )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = strings.rescan,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
                     }
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = if (isScanningSha) strings.scanningSha else strings.scanSha,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis
-                    )
+
+                    FilledTonalButton(
+                        onClick = { onToggleSelectAll(!allSelected) },
+                        enabled = partitions.isNotEmpty() && !isBusy,
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = colors.secondarySurface,
+                            contentColor = colors.textPrimary
+                        ),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(36.dp)
+                    ) {
+                        Text(
+                            text = if (allSelected) strings.deselectAll else strings.selectAll,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
                 }
 
-                FilledTonalButton(
-                    onClick = { onToggleSelectAll(!allSelected) },
-                    enabled = partitions.isNotEmpty() && !isBusy,
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = colors.secondarySurface,
-                        contentColor = colors.textPrimary
-                    ),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                    modifier = Modifier.weight(1.0f)
-                ) {
-                    Text(
-                        text = if (allSelected) strings.deselectAll else strings.selectAll,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis
+                if (isScanningSha) {
+                    LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(2.5.dp)
+                            .clip(RoundedCornerShape(50)),
+                        color = colors.primary,
+                        trackColor = colors.secondarySurface
                     )
                 }
-            }
-
-            if (isScanningSha) {
-                LinearProgressIndicator(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(50)),
-                    color = colors.primary,
-                    trackColor = colors.secondarySurface
-                )
             }
 
             HorizontalDivider(color = colors.cardBorder, thickness = 1.dp)
 
-            if (isScanningPartitions) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 16.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        strokeWidth = 2.dp,
-                        color = colors.primary
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
+            // ── SCROLLABLE PARTITION LIST BOX ────────────────────────────────
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) {
+                if (isScanningPartitions) {
+                    Row(
+                        modifier = Modifier.align(Alignment.Center),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp,
+                            color = colors.primary
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = strings.scanningPartitions,
+                            fontSize = 13.sp,
+                            color = colors.textSecondary
+                        )
+                    }
+                } else if (partitions.isEmpty()) {
                     Text(
-                        text = strings.scanningPartitions,
+                        text = strings.noPartitionsFound,
                         fontSize = 13.sp,
-                        color = colors.textSecondary
+                        color = colors.textSecondary,
+                        modifier = Modifier.align(Alignment.Center)
                     )
-                }
-            } else if (partitions.isEmpty()) {
-                Text(
-                    text = strings.noPartitionsFound,
-                    fontSize = 13.sp,
-                    color = colors.textSecondary,
-                    modifier = Modifier.padding(vertical = 12.dp)
-                )
-            } else {
-                // 2-Tier Partition Cards (Zero squeezing!)
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    partitions.forEach { item ->
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(colors.secondarySurface.copy(alpha = 0.65f))
-                                .padding(horizontal = 12.dp, vertical = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            // Tier 1: [Checkbox] + Partition Name (weight 1f) + Compact Backup button
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(vertical = 2.dp)
+                    ) {
+                        items(partitions, key = { it.blockPath }) { item ->
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(colors.secondarySurface.copy(alpha = 0.65f))
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
-                                Checkbox(
-                                    checked = item.isSelected,
-                                    onCheckedChange = { onTogglePartition(item.blockPath, it) },
-                                    enabled = !isBusy,
-                                    colors = CheckboxDefaults.colors(
-                                        checkedColor = colors.primary,
-                                        checkmarkColor = Color.White
-                                    ),
-                                    modifier = Modifier.size(34.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = item.blockName,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    fontFamily = FontFamily.Monospace,
-                                    color = colors.textPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .padding(end = 8.dp)
-                                )
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = colors.cardSurface,
-                                    border = BorderStroke(1.dp, colors.cardBorder),
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(50))
-                                        .clickable(enabled = deviceInfo.isRooted && !isBusy) {
-                                            onBackupSingle(item)
-                                        }
+                                // Row 1: [Checkbox] + Partition Name (weight 1f) + Compact Backup button
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.SaveAlt,
-                                            contentDescription = null,
-                                            tint = colors.primary,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                        Text(
-                                            text = strings.backupSingle,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = colors.primary,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    }
-                                }
-                            }
-
-                            // Tier 2: Non-wrapping Badges (FlowRow) + 2-line Description + SHA-256 Pill
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = colors.cardSurface
-                                ) {
-                                    Text(
-                                        text = "${strings.sizePrefix} ${RootUtils.formatBytes(item.sizeBytes)}",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = colors.textSecondary,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                    Checkbox(
+                                        checked = item.isSelected,
+                                        onCheckedChange = { onTogglePartition(item.blockPath, it) },
+                                        enabled = !isBusy,
+                                        colors = CheckboxDefaults.colors(
+                                            checkedColor = colors.primary,
+                                            checkmarkColor = Color.White
+                                        ),
+                                        modifier = Modifier.size(30.dp)
                                     )
-                                }
-                                if (item.isDangerous) {
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = item.blockName,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = colors.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(end = 6.dp)
+                                    )
                                     Surface(
                                         shape = RoundedCornerShape(50),
-                                        color = colors.danger.copy(alpha = 0.14f)
+                                        color = colors.cardSurface,
+                                        border = BorderStroke(1.dp, colors.cardBorder),
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(50))
+                                            .clickable(enabled = deviceInfo.isRooted && !isBusy) {
+                                                onBackupSingle(item)
+                                            }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.SaveAlt,
+                                                contentDescription = null,
+                                                tint = colors.primary,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                            Text(
+                                                text = strings.backupSingle,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = colors.primary,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
+                                    }
+                                }
+
+                                // Row 2: Size + Bootloader badges
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = colors.cardSurface
                                     ) {
                                         Text(
-                                            text = strings.bootloaderTag,
-                                            fontSize = 11.sp,
+                                            text = "${strings.sizePrefix} ${RootUtils.formatBytes(item.sizeBytes)}",
+                                            fontSize = 10.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = colors.danger,
+                                            color = colors.textSecondary,
                                             maxLines = 1,
                                             softWrap = false,
-                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                         )
                                     }
-                                }
-                            }
-
-                            Text(
-                                text = CorePartitionCatalog.describe(item.baseName, language),
-                                fontSize = 12.sp,
-                                color = colors.textSecondary,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                lineHeight = 16.sp
-                            )
-
-                            ShaCopyPill(
-                                hash = item.sha256,
-                                placeholder = strings.shaNotScanned,
-                                onClick = {
-                                    if (item.sha256 != null) {
-                                        onCopySha256(item.blockName, item.sha256)
+                                    if (item.isDangerous) {
+                                        Surface(
+                                            shape = RoundedCornerShape(50),
+                                            color = colors.danger.copy(alpha = 0.14f)
+                                        ) {
+                                            Text(
+                                                text = strings.bootloaderTag,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = colors.danger,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                            )
+                                        }
                                     }
                                 }
-                            )
+
+                                // Row 3: Full untruncated partition definition
+                                Text(
+                                    text = CorePartitionCatalog.describe(item.baseName, language),
+                                    fontSize = 11.5.sp,
+                                    color = colors.textSecondary,
+                                    lineHeight = 15.sp,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+
+                                // Row 3: Compact SHA-256 Pill (auto-computed)
+                                ShaCopyPill(
+                                    hash = item.sha256,
+                                    placeholder = if (isScanningSha) strings.scanningSha else strings.shaNotScanned,
+                                    onClick = {
+                                        if (item.sha256 != null) {
+                                            onCopySha256(item.blockName, item.sha256)
+                                        }
+                                    }
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            // Scan extra partitions button
-            OutlinedButton(
-                onClick = onOpenExtraPartitions,
-                enabled = deviceInfo.isRooted && !isBusy,
-                shape = RoundedCornerShape(50),
-                border = BorderStroke(1.dp, colors.cardBorder),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(44.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Add,
-                    contentDescription = null,
-                    tint = colors.textPrimary,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = strings.scanMorePartitions,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = colors.textPrimary,
-                    maxLines = 1,
-                    softWrap = false
-                )
-            }
+            HorizontalDivider(color = colors.cardBorder, thickness = 1.dp)
 
-            // Batch Backup CTA
-            Button(
-                onClick = onBackupSelected,
-                enabled = deviceInfo.isRooted && selectedCount > 0 && !isBusy,
-                shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.primary,
-                    contentColor = Color.White
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Backup,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = if (selectedCount > 0) strings.backupSelectedCount(selectedCount)
-                    else strings.selectPartitionsToBackup,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
-                )
+            // ── PINNED BOTTOM ACTIONS (Always above Floating NavBar) ─────────
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = onOpenExtraPartitions,
+                    enabled = deviceInfo.isRooted && !isBusy,
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(1.dp, colors.cardBorder),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(40.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = null,
+                        tint = colors.textPrimary,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = strings.scanMorePartitions,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = colors.textPrimary,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+
+                Button(
+                    onClick = onBackupSelected,
+                    enabled = deviceInfo.isRooted && selectedCount > 0 && !isBusy,
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.primary,
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Backup,
+                        contentDescription = null,
+                        modifier = Modifier.size(19.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = if (selectedCount > 0) strings.backupSelectedCount(selectedCount)
+                        else strings.selectPartitionsToBackup,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }

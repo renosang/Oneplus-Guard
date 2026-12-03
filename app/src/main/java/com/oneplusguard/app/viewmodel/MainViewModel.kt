@@ -8,6 +8,8 @@ import com.oneplusguard.app.data.AppLanguage
 import com.oneplusguard.app.data.AppPreferences
 import com.oneplusguard.app.data.BackupPartitionItem
 import com.oneplusguard.app.data.DeviceInfo
+import com.oneplusguard.app.data.ExtractablePartition
+import com.oneplusguard.app.data.ExtractionPickerState
 import com.oneplusguard.app.data.FlashJobItem
 import com.oneplusguard.app.data.GuardPartition
 import com.oneplusguard.app.data.GuardProfileManager
@@ -20,6 +22,20 @@ import com.oneplusguard.app.data.RootUtils
 import com.oneplusguard.app.data.SlotTarget
 import com.oneplusguard.app.data.StagedManualFile
 import com.oneplusguard.app.data.ThemeMode
+import com.oneplusguard.app.ota.arb.ArbChecker
+import com.oneplusguard.app.ota.arb.ArbLookupService
+import com.oneplusguard.app.ota.changelog.OtaChangelogFetcher
+import com.oneplusguard.app.ota.download.FirmwareDownloadProgress
+import com.oneplusguard.app.ota.download.FirmwareDownloader
+import com.oneplusguard.app.ota.engine.OtaExtractor
+import com.oneplusguard.app.ota.query.DeviceRegionProfile
+import com.oneplusguard.app.ota.query.OnePlusDeviceCatalog
+import com.oneplusguard.app.ota.query.OtaQueryClient
+import com.oneplusguard.app.ota.query.OtaQueryConfig
+import com.oneplusguard.app.ota.query.OtaUpdate
+import com.oneplusguard.app.ota.query.OtaUtils.resolvedOtaVersion
+import kotlinx.coroutines.Job
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -41,15 +57,64 @@ data class FlashLogState(
     val showRebootButton: Boolean = false
 )
 
+data class ChangelogState(
+    val isLoading: Boolean = false,
+    val content: String? = null,
+    val error: String? = null
+)
+
+enum class DownloadTaskStatus {
+    DOWNLOADING,
+    COMPLETED,
+    FAILED,
+    CANCELLED
+}
+
+data class FirmwareDownloadTask(
+    val id: String,
+    val url: String,
+    val fileName: String,
+    val destPath: String,
+    val downloadedBytes: Long = 0L,
+    val totalBytes: Long = 0L,
+    val speedBytesPerSec: Long = 0L,
+    val status: DownloadTaskStatus = DownloadTaskStatus.DOWNLOADING,
+    val error: String? = null
+) {
+    val fraction: Float
+        get() = when {
+            status == DownloadTaskStatus.COMPLETED -> 1f
+            totalBytes > 0L -> (downloadedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
+            else -> 0f
+        }
+}
+
 data class MainUiState(
     val selectedTab: MainTab = MainTab.DEVICE,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val amoledDark: Boolean = false,
     val language: AppLanguage = AppLanguage.VI,
+    val autoArbDetection: Boolean = true,
+    val hapticEnabled: Boolean = true,
 
     val deviceInfo: DeviceInfo = DeviceInfo(),
     val isRefreshingDevice: Boolean = true,
 
-    // Tab 1: Post-OTA 3-Partition Flasher
+    // Tab 2: OTA Update Checker & Partition Extractor
+    val otaQueryConfig: OtaQueryConfig = OtaQueryConfig(),
+    val otaRegionalVariants: Map<String, DeviceRegionProfile> = emptyMap(),
+    val isCheckingOta: Boolean = false,
+    val otaResults: List<OtaUpdate>? = null,
+    val otaError: String? = null,
+    val otaArbCheckingUrls: Set<String> = emptySet(),
+    val otaChangelogs: Map<String, ChangelogState> = emptyMap(),
+    val firmwareDownloads: List<FirmwareDownloadTask> = emptyList(),
+    val isScanningPayload: Boolean = false,
+    val extractionPicker: ExtractionPickerState? = null,
+    val localExtractUri: Uri? = null,
+    val localExtractName: String = "",
+
+    // Tab 3: Post-OTA 3-Partition Flasher
     val guardProfile: Map<GuardPartition, PartitionFileMeta> = emptyMap(),
     val guardSelection: Map<GuardPartition, Boolean> = mapOf(
         GuardPartition.INIT_BOOT to true,
@@ -79,13 +144,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val prefs = AppPreferences(application)
     private val profileManager = GuardProfileManager(application)
+    private val otaExtractor = OtaExtractor(application)
+    private val arbLookupService = ArbLookupService(ArbChecker(otaExtractor))
+    private val changelogFetcher = OtaChangelogFetcher.getDefault()
     private val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
+    private val activeDownloadJobs = mutableMapOf<String, Job>()
 
     private val _uiState = MutableStateFlow(
-        MainUiState(
-            themeMode = prefs.getThemeMode(),
-            language = prefs.getLanguage()
-        )
+        run {
+            val defaults = OtaQueryClient.detectDeviceDefaults()
+            val variants = OnePlusDeviceCatalog.findRegionalVariantsForDevice(
+                context = application,
+                currentModel = defaults.model
+            )
+            MainUiState(
+                themeMode = prefs.getThemeMode(),
+                amoledDark = prefs.isAmoledDark(),
+                language = prefs.getLanguage(),
+                autoArbDetection = prefs.isAutoArbDetection(),
+                hapticEnabled = prefs.isHapticEnabled(),
+                otaQueryConfig = defaults,
+                otaRegionalVariants = variants
+            )
+        }
     )
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
 
@@ -108,6 +189,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(language = language) }
     }
 
+    fun setAmoledDark(enabled: Boolean) {
+        prefs.setAmoledDark(enabled)
+        _uiState.update { it.copy(amoledDark = enabled) }
+    }
+
+    fun setAutoArbDetection(enabled: Boolean) {
+        prefs.setAutoArbDetection(enabled)
+        _uiState.update { it.copy(autoArbDetection = enabled) }
+    }
+
+    fun setHapticEnabled(enabled: Boolean) {
+        prefs.setHapticEnabled(enabled)
+        _uiState.update { it.copy(hapticEnabled = enabled) }
+    }
+
     private fun loadSavedProfile() {
         viewModelScope.launch(Dispatchers.IO) {
             val profile = profileManager.loadProfile()
@@ -127,10 +223,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) {
             _uiState.update { it.copy(isRefreshingDevice = true) }
             val info = RootUtils.fetchDeviceInfo(getApplication())
-            _uiState.update {
-                it.copy(
+            val variants = OnePlusDeviceCatalog.findRegionalVariantsForDevice(
+                context = getApplication(),
+                currentModel = info.model,
+                marketName = info.marketName
+            )
+            _uiState.update { state ->
+                val activeRegion = state.otaQueryConfig.region.uppercase()
+                val matchedVariant = variants[activeRegion]
+                val updatedConfig = if (matchedVariant != null) {
+                    state.otaQueryConfig.copy(
+                        model = matchedVariant.productModel,
+                        productName = matchedVariant.productName,
+                        nvId = matchedVariant.nvId ?: state.otaQueryConfig.nvId,
+                        versionLetter = matchedVariant.versionLetter ?: state.otaQueryConfig.versionLetter
+                    )
+                } else state.otaQueryConfig
+
+                state.copy(
                     deviceInfo = info,
-                    isRefreshingDevice = false
+                    isRefreshingDevice = false,
+                    otaRegionalVariants = variants,
+                    otaQueryConfig = updatedConfig
                 )
             }
             if (info.isRooted) {
@@ -154,6 +268,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private var shaScanJob: Job? = null
+
     private fun scanBackupPartitionsInternal(activeSlot: String) {
         _uiState.update { it.copy(isScanningPartitions = true) }
         val existingShaByPath = _uiState.value.backupPartitions
@@ -168,6 +284,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 backupPartitions = scanned,
                 isScanningPartitions = false
             )
+        }
+        autoComputeShaForVisiblePartitions(scanned)
+    }
+
+    private fun autoComputeShaForVisiblePartitions(items: List<BackupPartitionItem>) {
+        val pending = items.filter { it.sha256 == null }
+        if (pending.isEmpty()) return
+        shaScanJob?.cancel()
+        shaScanJob = viewModelScope.launch(Dispatchers.IO) {
+            _uiState.update { it.copy(isScanningSha = true) }
+            try {
+                for (item in pending) {
+                    val hash = RootUtils.computePartitionSha256(item.blockPath)
+                    if (hash != null) {
+                        _uiState.update { state ->
+                            state.copy(
+                                backupPartitions = state.backupPartitions.map { existing ->
+                                    if (existing.blockPath == item.blockPath) existing.copy(sha256 = hash)
+                                    else existing
+                                }
+                            )
+                        }
+                    }
+                }
+            } finally {
+                _uiState.update { it.copy(isScanningSha = false) }
+            }
         }
     }
 
@@ -238,12 +381,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun addExtraPartition(item: BackupPartitionItem) {
+        val alreadyExists = _uiState.value.backupPartitions.any { it.blockPath == item.blockPath }
+        if (alreadyExists) return
         _uiState.update { state ->
-            if (state.backupPartitions.any { it.blockPath == item.blockPath }) return@update state
             state.copy(
                 backupPartitions = state.backupPartitions + item.copy(isSelected = true),
                 extraPartitions = state.extraPartitions.filterNot { it.blockPath == item.blockPath }
             )
+        }
+        // Automatically compute SHA-256 only for the newly added visible partition
+        viewModelScope.launch(Dispatchers.IO) {
+            val hash = RootUtils.computePartitionSha256(item.blockPath)
+            if (hash != null) {
+                _uiState.update { state ->
+                    state.copy(
+                        backupPartitions = state.backupPartitions.map { existing ->
+                            if (existing.blockPath == item.blockPath) existing.copy(sha256 = hash)
+                            else existing
+                        }
+                    )
+                }
+            }
         }
     }
 
@@ -700,6 +858,428 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearSnackbar() {
         _uiState.update { it.copy(snackbarMessage = null) }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // Tab: OTA Update Checker & Payload Partition Extractor
+    // ─────────────────────────────────────────────────────────────────────────
+
+    fun updateOtaConfig(config: OtaQueryConfig) {
+        _uiState.update { state ->
+            val targetRegion = config.region.trim().uppercase()
+            val regionChanged = !targetRegion.equals(state.otaQueryConfig.region, ignoreCase = true)
+            val resolved = if (regionChanged) {
+                val variant = state.otaRegionalVariants[targetRegion]
+                if (variant != null) {
+                    config.copy(
+                        region = targetRegion,
+                        model = variant.productModel,
+                        productName = variant.productName,
+                        nvId = variant.nvId ?: "",
+                        versionLetter = variant.versionLetter ?: config.versionLetter
+                    )
+                } else {
+                    config.copy(region = targetRegion)
+                }
+            } else {
+                config
+            }
+            state.copy(otaQueryConfig = resolved)
+        }
+    }
+
+    fun resetOtaConfig() {
+        _uiState.update {
+            it.copy(
+                otaQueryConfig = OtaQueryClient.detectDeviceDefaults(),
+                snackbarMessage = if (it.language == AppLanguage.VI) {
+                    "Đã khôi phục thông số mặc định của thiết bị"
+                } else {
+                    "Reset query parameters to device defaults"
+                }
+            )
+        }
+    }
+
+    fun checkForOtaUpdates() {
+        val config = _uiState.value.otaQueryConfig
+        viewModelScope.launch(Dispatchers.IO) {
+            _uiState.update { it.copy(isCheckingOta = true, otaError = null) }
+            val result = OtaQueryClient.queryUpdates(config)
+            result.onSuccess { list ->
+                _uiState.update {
+                    it.copy(
+                        isCheckingOta = false,
+                        otaResults = list,
+                        otaError = if (list.isEmpty()) {
+                            if (it.language == AppLanguage.VI) {
+                                "Không tìm thấy gói cập nhật OTA nào cho cấu hình này."
+                            } else {
+                                "No OTA update found for this configuration."
+                            }
+                        } else null
+                    )
+                }
+                // Auto-check ARB & pre-fetch changelog in background
+                if (list.isNotEmpty()) {
+                    if (_uiState.value.autoArbDetection) {
+                        list.forEach { ota -> checkArbForOta(ota) }
+                    }
+                    list.forEach { ota -> loadChangelogForOta(ota) }
+                }
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        isCheckingOta = false,
+                        otaError = err.message ?: "Lỗi truy vấn máy chủ OTA"
+                    )
+                }
+            }
+        }
+    }
+
+    fun checkArbForOta(ota: OtaUpdate) {
+        val url = ota.downloadUrl
+        if (url.isBlank()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            _uiState.update { it.copy(otaArbCheckingUrls = it.otaArbCheckingUrls + url) }
+            val info = arbLookupService.lookupByUrl(url)
+            val statusLabel = when {
+                info == null -> "N/A"
+                info.isSafe -> "ARB ${info.arbIndex} (An toàn)"
+                else -> "ARB ${info.arbIndex} (Bảo vệ)"
+            }
+            _uiState.update { state ->
+                state.copy(
+                    otaArbCheckingUrls = state.otaArbCheckingUrls - url,
+                    otaResults = state.otaResults?.map { existing ->
+                        if (existing.downloadUrl == url) existing.copy(arbStatus = statusLabel)
+                        else existing
+                    }
+                )
+            }
+        }
+    }
+
+    fun loadChangelogForOta(ota: OtaUpdate) {
+        val key = ota.downloadUrl
+        if (!ota.changelogText.isNullOrBlank()) {
+            _uiState.update {
+                it.copy(otaChangelogs = it.otaChangelogs + (key to ChangelogState(content = ota.changelogText)))
+            }
+            return
+        }
+        val panelUrl = ota.panelUrl?.trim().orEmpty()
+        if (panelUrl.isBlank()) return
+        val existing = _uiState.value.otaChangelogs[key]
+        if (existing?.isLoading == true || !existing?.content.isNullOrBlank()) return
+
+        viewModelScope.launch(Dispatchers.IO) {
+            _uiState.update {
+                it.copy(otaChangelogs = it.otaChangelogs + (key to ChangelogState(isLoading = true)))
+            }
+            val res = changelogFetcher.fetchChangelog(panelUrl)
+            res.onSuccess { text ->
+                _uiState.update {
+                    it.copy(otaChangelogs = it.otaChangelogs + (key to ChangelogState(content = text)))
+                }
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        otaChangelogs = it.otaChangelogs + (
+                            key to ChangelogState(error = err.message ?: "Không thể tải Changelog")
+                            )
+                    )
+                }
+            }
+        }
+    }
+
+    fun startFirmwareDownload(ota: OtaUpdate) {
+        val fwName = (ota.versionName ?: ota.resolvedOtaVersion().ifBlank { ota.fileName }).trim()
+        val (fileName, targetPath) = FirmwareDownloader.buildTargetFirmwarePath(fwName)
+        val existingActive = _uiState.value.firmwareDownloads.firstOrNull {
+            it.fileName == fileName && it.status == DownloadTaskStatus.DOWNLOADING
+        }
+        if (existingActive != null) {
+            showSnackbar("Tệp $fileName đang được tải về.")
+            return
+        }
+
+        val taskId = "${fileName}_${System.currentTimeMillis()}"
+        val initialTask = FirmwareDownloadTask(
+            id = taskId,
+            url = ota.downloadUrl,
+            fileName = fileName,
+            destPath = targetPath,
+            status = DownloadTaskStatus.DOWNLOADING
+        )
+        _uiState.update { state ->
+            state.copy(
+                firmwareDownloads = listOf(initialTask) + state.firmwareDownloads.filterNot { it.fileName == fileName },
+                snackbarMessage = "Bắt đầu tải $fileName..."
+            )
+        }
+
+        val job = viewModelScope.launch(Dispatchers.IO) {
+            val res = FirmwareDownloader.downloadFirmware(
+                context = getApplication(),
+                rawUrl = ota.downloadUrl,
+                firmwareName = fwName,
+                onProgress = { prog ->
+                    _uiState.update { state ->
+                        state.copy(
+                            firmwareDownloads = state.firmwareDownloads.map { task ->
+                                if (task.id == taskId) {
+                                    task.copy(
+                                        destPath = prog.destPath,
+                                        downloadedBytes = prog.downloadedBytes,
+                                        totalBytes = prog.totalBytes,
+                                        speedBytesPerSec = prog.speedBytesPerSec
+                                    )
+                                } else task
+                            }
+                        )
+                    }
+                }
+            )
+
+            activeDownloadJobs.remove(taskId)
+            res.onSuccess { savedPath ->
+                _uiState.update { state ->
+                    state.copy(
+                        firmwareDownloads = state.firmwareDownloads.map { task ->
+                            if (task.id == taskId) {
+                                task.copy(
+                                    destPath = savedPath,
+                                    speedBytesPerSec = 0L,
+                                    status = DownloadTaskStatus.COMPLETED,
+                                    error = null
+                                )
+                            } else task
+                        },
+                        snackbarMessage = "Đã tải xong $fileName"
+                    )
+                }
+            }.onFailure { err ->
+                if (err is kotlinx.coroutines.CancellationException) return@onFailure
+                _uiState.update { state ->
+                    state.copy(
+                        firmwareDownloads = state.firmwareDownloads.map { task ->
+                            if (task.id == taskId) {
+                                task.copy(
+                                    speedBytesPerSec = 0L,
+                                    status = DownloadTaskStatus.FAILED,
+                                    error = err.message ?: "Tải Firmware thất bại"
+                                )
+                            } else task
+                        }
+                    )
+                }
+            }
+        }
+        activeDownloadJobs[taskId] = job
+    }
+
+    fun cancelFirmwareDownload(taskId: String) {
+        activeDownloadJobs.remove(taskId)?.cancel()
+        _uiState.update { state ->
+            state.copy(
+                firmwareDownloads = state.firmwareDownloads.map { task ->
+                    if (task.id == taskId) {
+                        task.copy(status = DownloadTaskStatus.CANCELLED, speedBytesPerSec = 0L)
+                    } else task
+                },
+                snackbarMessage = "Đã hủy tải Firmware"
+            )
+        }
+    }
+
+    fun removeDownloadTask(taskId: String) {
+        activeDownloadJobs.remove(taskId)?.cancel()
+        _uiState.update { state ->
+            state.copy(firmwareDownloads = state.firmwareDownloads.filterNot { it.id == taskId })
+        }
+    }
+
+    fun deleteDownloadedFirmware(task: FirmwareDownloadTask) {
+        viewModelScope.launch(Dispatchers.IO) {
+            activeDownloadJobs.remove(task.id)?.cancel()
+            val quoted = "'${task.destPath.replace("'", "'\\''")}'"
+            com.topjohnwu.superuser.Shell.cmd("rm -f $quoted").exec()
+            File(task.destPath).delete()
+            _uiState.update { state ->
+                state.copy(
+                    firmwareDownloads = state.firmwareDownloads.filterNot { it.id == task.id },
+                    snackbarMessage = "Đã xóa ${task.fileName}"
+                )
+            }
+        }
+    }
+
+    fun retryFirmwareDownload(task: FirmwareDownloadTask) {
+        val dummy = OtaUpdate(
+            componentId = "",
+            componentName = task.fileName,
+            componentVersion = "",
+            size = "",
+            manualUrl = null,
+            url = task.url,
+            md5 = "",
+            versionName = task.fileName.removeSuffix(".zip"),
+            realAndroidVersion = null,
+            realOsVersion = null,
+            securityPatch = null,
+            panelUrl = null,
+            fileName = task.fileName,
+            downloadUrl = task.url
+        )
+        startFirmwareDownload(dummy)
+    }
+
+    fun setLocalExtractZip(uri: Uri, displayName: String) {
+        _uiState.update {
+            it.copy(
+                localExtractUri = uri,
+                localExtractName = displayName
+            )
+        }
+    }
+
+    fun scanPayloadPartitions(source: String, versionLabel: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            _uiState.update { it.copy(isScanningPayload = true) }
+            try {
+                val session = otaExtractor.open(source)
+                val partitions = otaExtractor.listPartitions(session).map {
+                    ExtractablePartition(name = it.name, sizeBytes = it.sizeBytes)
+                }
+                val resolvedLabel = session.metadataMap.otaId.ifBlank { versionLabel }
+                _uiState.update {
+                    it.copy(
+                        isScanningPayload = false,
+                        extractionPicker = ExtractionPickerState(
+                            source = source,
+                            versionLabel = resolvedLabel,
+                            partitions = partitions
+                        )
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isScanningPayload = false,
+                        snackbarMessage = e.message ?: "Không thể đọc bảng phân vùng payload.bin"
+                    )
+                }
+            }
+        }
+    }
+
+    fun dismissExtractionPicker() {
+        _uiState.update { it.copy(extractionPicker = null) }
+    }
+
+    fun extractSelectedPartitions(partitionNames: List<String>) {
+        val picker = _uiState.value.extractionPicker ?: return
+        if (partitionNames.isEmpty()) return
+
+        _uiState.update {
+            it.copy(
+                extractionPicker = null,
+                flashLogState = FlashLogState(
+                    isVisible = true,
+                    isRunning = true,
+                    isSuccess = false,
+                    title = "Đang trích xuất ${partitionNames.size} phân vùng",
+                    stepLabel = "Đang mở phiên payload.bin...",
+                    progress = 0.03f,
+                    logs = emptyList(),
+                    showRebootButton = false
+                )
+            )
+        }
+
+        viewModelScope.launch(Dispatchers.IO) {
+            val timestamp = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.getDefault()).format(Date())
+            val safeLabel = RootUtils.sanitizeFolderComponent(picker.versionLabel)
+            val sdcardOutDir = "/sdcard/OnePlus Guard/Extracted/$safeLabel - $timestamp"
+            val tempDir = File(getApplication<Application>().cacheDir, "extracted_tmp").apply {
+                deleteRecursively()
+                mkdirs()
+            }
+
+            appendLog("━━━ Bắt đầu trích xuất (${partitionNames.size} phân vùng) ━━━", LogLevel.INFO)
+            appendLog("Nguồn: ${picker.source.take(80)}", LogLevel.INFO)
+            appendLog("Thư mục lưu: $sdcardOutDir", LogLevel.INFO)
+
+            var successCount = 0
+            val checksums = mutableListOf<Pair<String, String>>()
+
+            try {
+                val session = otaExtractor.open(picker.source)
+                partitionNames.forEachIndexed { idx, partName ->
+                    val base = idx.toFloat() / partitionNames.size.toFloat()
+                    val weight = 1f / partitionNames.size.toFloat()
+                    updateLogProgress(base + 0.05f * weight, "Đang trích xuất $partName.img...")
+                    appendLog("Đang giải nén $partName.img...", LogLevel.INFO)
+
+                    val tmpOut = File(tempDir, "$partName.img")
+                    otaExtractor.clearExtractionState(partName)
+                    otaExtractor.extractToFile(session, partName, tmpOut) { progressState ->
+                        val frac = if (progressState.totalBytes > 0L) {
+                            (progressState.bytesWritten.toFloat() / progressState.totalBytes.toFloat()).coerceIn(0f, 1f)
+                        } else 0.5f
+                        updateLogProgress(
+                            base + frac * weight,
+                            "Đang trích $partName.img (${(frac * 100).toInt()}%)"
+                        )
+                    }
+
+                    val sha = RootUtils.computeFileSha256(tmpOut)
+                    checksums.add("$partName.img" to sha)
+                    appendLog("✓ $partName.img (${RootUtils.formatBytes(tmpOut.length())})", LogLevel.SUCCESS)
+                    appendLog("  SHA-256: $sha", LogLevel.INFO)
+
+                    if (_uiState.value.deviceInfo.isRooted) {
+                        RootUtils.exportBackupFileToSdcard(
+                            srcFile = tmpOut,
+                            sdcardDir = sdcardOutDir,
+                            fileName = "$partName.img",
+                            onLog = { msg, level -> appendLog(msg, level) }
+                        )
+                    }
+                    successCount++
+                }
+
+                if (_uiState.value.deviceInfo.isRooted && checksums.isNotEmpty()) {
+                    RootUtils.writeBackupChecksumsToSdcard(sdcardOutDir, checksums)
+                    appendLog("✓ Trích xuất thành công tại:\n$sdcardOutDir", LogLevel.SUCCESS)
+                }
+            } catch (e: Exception) {
+                appendLog("LỖI trích xuất: ${e.message}", LogLevel.ERROR)
+            } finally {
+                tempDir.deleteRecursively()
+            }
+
+            val allOk = successCount == partitionNames.size && successCount > 0
+            _uiState.update { state ->
+                state.copy(
+                    flashLogState = state.flashLogState.copy(
+                        isRunning = false,
+                        isSuccess = allOk,
+                        progress = 1f,
+                        title = if (allOk) {
+                            "Đã trích xuất xong $successCount phân vùng"
+                        } else {
+                            "Trích xuất chưa hoàn tất ($successCount/${partitionNames.size})"
+                        },
+                        stepLabel = if (successCount > 0) "Đã lưu tại: $sdcardOutDir" else "Trích xuất thất bại",
+                        showRebootButton = false
+                    )
+                )
+            }
+        }
     }
 
     private fun appendLog(message: String, level: LogLevel) {

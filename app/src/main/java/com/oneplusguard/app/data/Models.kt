@@ -2,10 +2,22 @@ package com.oneplusguard.app.data
 
 enum class MainTab {
     DEVICE,
+    UPDATES,
     POST_OTA,
     BACKUP,
     MANUAL
 }
+
+data class ExtractablePartition(
+    val name: String,
+    val sizeBytes: Long
+)
+
+data class ExtractionPickerState(
+    val source: String,
+    val versionLabel: String,
+    val partitions: List<ExtractablePartition>
+)
 
 enum class GuardPartition(
     val partitionName: String,
