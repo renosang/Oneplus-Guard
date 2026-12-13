@@ -3,6 +3,8 @@ package com.oneplusguard.app.ui.components
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -44,6 +46,7 @@ import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.SettingsBrightness
+import androidx.compose.material.icons.rounded.SystemUpdateAlt
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Switch
@@ -94,6 +97,7 @@ import com.oneplusguard.app.data.RootUtils
 import com.oneplusguard.app.data.ThemeMode
 import com.oneplusguard.app.ui.i18n.AppI18n
 import com.oneplusguard.app.ui.theme.AquamorphicTheme
+import com.oneplusguard.app.viewmodel.AppUpdateState
 import com.oneplusguard.app.viewmodel.FlashLogState
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -104,11 +108,14 @@ fun SettingsBottomSheet(
     language: AppLanguage,
     autoArbDetection: Boolean,
     hapticEnabled: Boolean,
+    appUpdateState: AppUpdateState,
     onSelectThemeMode: (ThemeMode) -> Unit,
     onToggleAmoledDark: (Boolean) -> Unit,
     onSelectLanguage: (AppLanguage) -> Unit,
     onToggleAutoArb: (Boolean) -> Unit,
     onToggleHaptic: (Boolean) -> Unit,
+    onCheckAppUpdate: () -> Unit,
+    onOpenAppUpdateSheet: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val colors = AquamorphicTheme.colors
@@ -339,6 +346,83 @@ fun SettingsBottomSheet(
                             fontWeight = FontWeight.Bold,
                             color = colors.textPrimary
                         )
+                    }
+
+                    HorizontalDivider(color = colors.cardBorder, thickness = 1.dp)
+
+                    val availableRel = appUpdateState.availableRelease
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable(enabled = !appUpdateState.isChecking) {
+                                if (availableRel != null) {
+                                    onDismiss()
+                                    onOpenAppUpdateSheet()
+                                } else {
+                                    onCheckAppUpdate()
+                                }
+                            }
+                            .padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.SystemUpdateAlt,
+                                contentDescription = null,
+                                tint = colors.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Column {
+                                Text(
+                                    text = if (isVi) "Cập nhật ứng dụng" else "App Update",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colors.textPrimary
+                                )
+                                Text(
+                                    text = when {
+                                        appUpdateState.isChecking -> if (isVi) "Đang kiểm tra GitHub Releases..." else "Checking GitHub Releases..."
+                                        availableRel != null -> if (isVi) "Có bản mới ${availableRel.tagName} — chạm để cập nhật" else "New version ${availableRel.tagName} available"
+                                        else -> if (isVi) "Kiểm tra bản phát hành mới nhất" else "Check GitHub Releases for updates"
+                                    },
+                                    fontSize = 11.sp,
+                                    color = if (availableRel != null) colors.primary else colors.textSecondary
+                                )
+                            }
+                        }
+
+                        if (appUpdateState.isChecking) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = colors.primary
+                            )
+                        } else {
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = if (availableRel != null) colors.primary else colors.primaryContainer
+                            ) {
+                                Text(
+                                    text = if (availableRel != null) {
+                                        availableRel.tagName
+                                    } else {
+                                        if (isVi) "Kiểm tra" else "Check"
+                                    },
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (availableRel != null) Color.White else colors.primary,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -1250,6 +1334,229 @@ fun FlashLogBottomSheet(
                     color = colors.warning,
                     fontWeight = FontWeight.Medium
                 )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AppUpdateBottomSheet(
+    language: AppLanguage,
+    state: AppUpdateState,
+    onDownloadAndInstall: () -> Unit,
+    onSkipVersion: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val release = state.availableRelease ?: return
+    val colors = AquamorphicTheme.colors
+    val context = LocalContext.current
+    val isVi = language == AppLanguage.VI
+
+    val latestDownloading by rememberUpdatedState(state.isDownloading)
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = remember {
+            { targetValue ->
+                !(latestDownloading && targetValue == SheetValue.Hidden)
+            }
+        }
+    )
+
+    ModalBottomSheet(
+        onDismissRequest = { if (!state.isDownloading) onDismiss() },
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = colors.cardSurface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(colors.primaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.SystemUpdateAlt,
+                        contentDescription = null,
+                        tint = colors.primary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (isVi) "Có bản cập nhật mới" else "Update Available",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.textPrimary
+                    )
+                    Text(
+                        text = buildString {
+                            append("v${BuildConfig.VERSION_NAME} → ${release.tagName}")
+                            if (release.apkSizeBytes > 0L) {
+                                append(" · ${RootUtils.formatBytes(release.apkSizeBytes)}")
+                            }
+                            if (release.publishedAt.isNotBlank()) {
+                                append(" · ${release.publishedAt}")
+                            }
+                        },
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.Monospace,
+                        color = colors.primary
+                    )
+                }
+            }
+
+            // Release notes / changelog preview
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = colors.secondarySurface,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 80.dp, max = 220.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = release.title,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.textPrimary
+                    )
+                    Text(
+                        text = release.changelog.ifBlank {
+                            if (isVi) "Phiên bản mới với các cải tiến và bản sửa lỗi."
+                            else "New release with improvements and bug fixes."
+                        },
+                        fontSize = 12.sp,
+                        color = colors.textSecondary,
+                        lineHeight = 18.sp
+                    )
+                }
+            }
+
+            if (state.isDownloading) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    LinearProgressIndicator(
+                        progress = { state.downloadFraction },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(8.dp)
+                            .clip(RoundedCornerShape(50)),
+                        color = colors.primary,
+                        trackColor = colors.secondarySurface,
+                        strokeCap = StrokeCap.Round
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = if (isVi) "Đang tải ${release.apkFileName}..." else "Downloading ${release.apkFileName}...",
+                            fontSize = 11.sp,
+                            color = colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "${(state.downloadFraction * 100).toInt()}%",
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.primary
+                        )
+                    }
+                }
+            }
+
+            if (!state.error.isNullOrBlank()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(colors.danger.copy(alpha = 0.10f))
+                        .padding(10.dp)
+                ) {
+                    Text(text = state.error, fontSize = 12.sp, color = colors.danger)
+                }
+            }
+
+            val hasApk = !release.apkDownloadUrl.isNullOrBlank()
+            val isDownloaded = !state.downloadedApkPath.isNullOrBlank()
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onSkipVersion,
+                    enabled = !state.isDownloading,
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(1.dp, colors.cardBorder),
+                    modifier = Modifier
+                        .weight(0.85f)
+                        .height(50.dp)
+                ) {
+                    Text(
+                        text = if (isVi) "Bỏ qua" else "Skip",
+                        color = colors.textPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+
+                Button(
+                    onClick = {
+                        if (hasApk) {
+                            onDownloadAndInstall()
+                        } else {
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.htmlUrl)))
+                            }
+                        }
+                    },
+                    enabled = !state.isDownloading,
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.primary,
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier
+                        .weight(1.45f)
+                        .height(50.dp)
+                ) {
+                    Text(
+                        text = when {
+                            state.isDownloading -> if (isVi) "Đang tải..." else "Downloading..."
+                            isDownloaded -> if (isVi) "Cài đặt ngay" else "Install Now"
+                            hasApk -> if (isVi) "Tải & Cài đặt" else "Download & Install"
+                            else -> if (isVi) "Mở trên GitHub" else "Open on GitHub"
+                        },
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }

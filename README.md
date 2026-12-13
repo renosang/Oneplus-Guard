@@ -14,8 +14,8 @@
 </p>
 
 <p>
-  <a href="https://github.com/renosang/Oneplus-Guard/releases/tag/v1.1.0">
-    <img src="https://img.shields.io/badge/Release-v1.1.0-0066FF?style=flat-square&logo=github" alt="Release v1.1.0" />
+  <a href="https://github.com/renosang/Oneplus-Guard/releases/tag/v1.2.0">
+    <img src="https://img.shields.io/badge/Release-v1.2.0-0066FF?style=flat-square&logo=github" alt="Release v1.2.0" />
   </a>
   <img src="https://img.shields.io/badge/Android-12%2B%20(API%2031%2B)-34C759?style=flat-square&logo=android&logoColor=white" alt="Android 12+" />
   <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin Jetpack Compose" />
@@ -26,7 +26,7 @@
 [Post-OTA Workflow](#-post-ota-workflow) •
 [Safety Architecture](#-safety--verification) •
 [Storage Paths](#-storage-layout) •
-[Download v1.1.0](https://github.com/renosang/Oneplus-Guard/releases/tag/v1.1.0)
+[Download v1.2.0](https://github.com/renosang/Oneplus-Guard/releases/tag/v1.2.0)
 
 </div>
 

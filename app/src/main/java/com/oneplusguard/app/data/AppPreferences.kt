@@ -55,11 +55,18 @@ class AppPreferences(context: Context) {
         prefs.edit().putBoolean(KEY_HAPTIC, enabled).apply()
     }
 
+    fun getSkippedUpdateTag(): String = prefs.getString(KEY_SKIPPED_UPDATE_TAG, "").orEmpty()
+
+    fun setSkippedUpdateTag(tag: String) {
+        prefs.edit().putString(KEY_SKIPPED_UPDATE_TAG, tag.trim()).apply()
+    }
+
     companion object {
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_LANGUAGE = "app_language"
         private const val KEY_AMOLED_DARK = "amoled_dark"
         private const val KEY_AUTO_ARB = "auto_arb_detection"
         private const val KEY_HAPTIC = "haptic_enabled"
+        private const val KEY_SKIPPED_UPDATE_TAG = "skipped_update_tag"
     }
 }

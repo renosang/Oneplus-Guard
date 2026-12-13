@@ -65,6 +65,7 @@ import com.oneplusguard.app.data.MainTab
 import com.oneplusguard.app.data.PowerAction
 import com.oneplusguard.app.ota.query.OtaUpdate
 import com.oneplusguard.app.ota.query.OtaUtils.resolvedOtaVersion
+import com.oneplusguard.app.ui.components.AppUpdateBottomSheet
 import com.oneplusguard.app.ui.components.AquamorphicFloatingNavBar
 import com.oneplusguard.app.ui.components.BackupScannerCard
 import com.oneplusguard.app.ui.components.ConfirmFlashBottomSheet
@@ -542,12 +543,25 @@ fun MainScreen(viewModel: MainViewModel) {
             language = state.language,
             autoArbDetection = state.autoArbDetection,
             hapticEnabled = state.hapticEnabled,
+            appUpdateState = state.appUpdateState,
             onSelectThemeMode = { viewModel.setThemeMode(it) },
             onToggleAmoledDark = { viewModel.setAmoledDark(it) },
             onSelectLanguage = { viewModel.setLanguage(it) },
             onToggleAutoArb = { viewModel.setAutoArbDetection(it) },
             onToggleHaptic = { viewModel.setHapticEnabled(it) },
+            onCheckAppUpdate = { viewModel.checkForAppUpdate(manual = true) },
+            onOpenAppUpdateSheet = { viewModel.openAvailableAppUpdateSheet() },
             onDismiss = { showSettingsSheet = false }
+        )
+    }
+
+    if (state.appUpdateState.showSheet && state.appUpdateState.availableRelease != null) {
+        AppUpdateBottomSheet(
+            language = state.language,
+            state = state.appUpdateState,
+            onDownloadAndInstall = { viewModel.downloadAndInstallAppUpdate() },
+            onSkipVersion = { viewModel.skipAvailableAppUpdate() },
+            onDismiss = { viewModel.dismissAppUpdateSheet() }
         )
     }
 

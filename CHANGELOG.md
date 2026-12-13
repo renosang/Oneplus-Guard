@@ -4,6 +4,14 @@ All notable changes to **OnePlus Guard** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-13
+
+### Added
+- **In-App Self-Update (App OTA via GitHub Releases):**
+  - **Automatic Startup Check:** Silently checks `releases/latest` on GitHub at app launch and prompts with an Aquamorphic `AppUpdateBottomSheet` whenever a newer semantic version is available (respecting **"Skip this version"** preferences).
+  - **Manual Check in Settings:** Added an **"App Update / Cập nhật ứng dụng"** row in **Settings → Storage & About** with live checking state and quick-open badge when a new release is detected.
+  - **Direct APK Download & Installer:** Streams the signed release APK into `cacheDir/app_updates/` with live `%` progress and launches Android's package installer via `FileProvider` (`REQUEST_INSTALL_PACKAGES`).
+
 ## [1.1.0] - 2026-12-13
 
 ### Added

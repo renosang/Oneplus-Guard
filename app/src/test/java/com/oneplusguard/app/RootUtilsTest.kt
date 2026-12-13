@@ -1,5 +1,6 @@
 package com.oneplusguard.app
 
+import com.oneplusguard.app.data.AppUpdater
 import com.oneplusguard.app.data.LogLevel
 import com.oneplusguard.app.data.LogLine
 import com.oneplusguard.app.data.RootUtils
@@ -160,6 +161,16 @@ class RootUtilsTest {
         val deduped = OtaQueryClient.mergeAndDeduplicate(listOf(betaUpdate, betaUpdate.copy(sourceTag = "OPPO Beta / RC")))
         assertEquals(1, deduped.size)
         assertEquals("Community Beta", deduped.first().sourceTag)
+    }
+
+    @Test
+    fun `AppUpdater semver comparison accurately detects newer GitHub releases`() {
+        assertTrue(AppUpdater.isNewerVersion("v1.2.0", "1.1.0"))
+        assertTrue(AppUpdater.isNewerVersion("v1.10.0", "1.2.0"))
+        assertTrue(AppUpdater.isNewerVersion("v2.0.0", "1.9.9"))
+        assertFalse(AppUpdater.isNewerVersion("v1.1.0", "1.1.0"))
+        assertFalse(AppUpdater.isNewerVersion("v1.0.9", "1.1.0"))
+        assertFalse(AppUpdater.isNewerVersion("", "1.1.0"))
     }
 }
 

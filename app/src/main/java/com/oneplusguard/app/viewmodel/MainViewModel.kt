@@ -4,8 +4,11 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.oneplusguard.app.BuildConfig
 import com.oneplusguard.app.data.AppLanguage
 import com.oneplusguard.app.data.AppPreferences
+import com.oneplusguard.app.data.AppReleaseInfo
+import com.oneplusguard.app.data.AppUpdater
 import com.oneplusguard.app.data.BackupPartitionItem
 import com.oneplusguard.app.data.DeviceInfo
 import com.oneplusguard.app.data.ExtractablePartition
@@ -92,6 +95,22 @@ data class FirmwareDownloadTask(
         }
 }
 
+data class AppUpdateState(
+    val isChecking: Boolean = false,
+    val availableRelease: AppReleaseInfo? = null,
+    val showSheet: Boolean = false,
+    val isDownloading: Boolean = false,
+    val downloadedBytes: Long = 0L,
+    val totalBytes: Long = 0L,
+    val downloadedApkPath: String? = null,
+    val error: String? = null
+) {
+    val downloadFraction: Float
+        get() = if (totalBytes > 0L) {
+            (downloadedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
+        } else 0f
+}
+
 data class MainUiState(
     val selectedTab: MainTab = MainTab.DEVICE,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
@@ -140,7 +159,8 @@ data class MainUiState(
     val isImportingFile: Boolean = false,
     val snackbarMessage: String? = null,
     val pendingConfirmJobs: List<FlashJobItem>? = null,
-    val flashLogState: FlashLogState = FlashLogState()
+    val flashLogState: FlashLogState = FlashLogState(),
+    val appUpdateState: AppUpdateState = AppUpdateState()
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -176,6 +196,177 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     init {
         loadSavedProfile()
         refreshDeviceInfo()
+        checkForAppUpdate(manual = false)
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // App Self-Update (GitHub Releases)
+    // ─────────────────────────────────────────────────────────────────────────
+
+    fun checkForAppUpdate(manual: Boolean) {
+        if (_uiState.value.appUpdateState.isChecking || _uiState.value.appUpdateState.isDownloading) return
+        viewModelScope.launch(Dispatchers.IO) {
+            _uiState.update {
+                it.copy(
+                    appUpdateState = it.appUpdateState.copy(
+                        isChecking = true,
+                        error = null
+                    )
+                )
+            }
+            val result = AppUpdater.checkLatestRelease(BuildConfig.VERSION_NAME)
+            val isVi = _uiState.value.language == AppLanguage.VI
+            result.onSuccess { release ->
+                if (release != null) {
+                    val skippedTag = prefs.getSkippedUpdateTag()
+                    val shouldShow = manual || !release.tagName.equals(skippedTag, ignoreCase = true)
+                    _uiState.update {
+                        it.copy(
+                            appUpdateState = it.appUpdateState.copy(
+                                isChecking = false,
+                                availableRelease = release,
+                                showSheet = shouldShow,
+                                error = null
+                            )
+                        )
+                    }
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            appUpdateState = it.appUpdateState.copy(
+                                isChecking = false,
+                                availableRelease = null,
+                                showSheet = false,
+                                error = null
+                            ),
+                            snackbarMessage = if (manual) {
+                                if (isVi) "Bạn đang dùng phiên bản mới nhất (v${BuildConfig.VERSION_NAME})."
+                                else "You're already on the latest version (v${BuildConfig.VERSION_NAME})."
+                            } else it.snackbarMessage
+                        )
+                    }
+                }
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        appUpdateState = it.appUpdateState.copy(
+                            isChecking = false,
+                            error = if (manual) err.message else null
+                        ),
+                        snackbarMessage = if (manual) {
+                            if (isVi) "Không thể kiểm tra cập nhật: ${err.message ?: "Lỗi mạng"}"
+                            else "Update check failed: ${err.message ?: "Network error"}"
+                        } else it.snackbarMessage
+                    )
+                }
+            }
+        }
+    }
+
+    fun openAvailableAppUpdateSheet() {
+        val release = _uiState.value.appUpdateState.availableRelease ?: return
+        _uiState.update {
+            it.copy(appUpdateState = it.appUpdateState.copy(availableRelease = release, showSheet = true))
+        }
+    }
+
+    fun dismissAppUpdateSheet() {
+        if (_uiState.value.appUpdateState.isDownloading) return
+        _uiState.update {
+            it.copy(appUpdateState = it.appUpdateState.copy(showSheet = false, error = null))
+        }
+    }
+
+    fun skipAvailableAppUpdate() {
+        if (_uiState.value.appUpdateState.isDownloading) return
+        val tag = _uiState.value.appUpdateState.availableRelease?.tagName.orEmpty()
+        if (tag.isNotBlank()) {
+            prefs.setSkippedUpdateTag(tag)
+        }
+        _uiState.update {
+            it.copy(appUpdateState = it.appUpdateState.copy(showSheet = false, error = null))
+        }
+    }
+
+    fun downloadAndInstallAppUpdate() {
+        val current = _uiState.value.appUpdateState
+        val release = current.availableRelease ?: return
+        if (current.isDownloading) return
+
+        val existingPath = current.downloadedApkPath
+        if (!existingPath.isNullOrBlank()) {
+            val existingFile = File(existingPath)
+            if (existingFile.exists() && existingFile.length() > 0L) {
+                val launched = AppUpdater.launchApkInstaller(getApplication(), existingFile)
+                if (!launched) {
+                    val isVi = _uiState.value.language == AppLanguage.VI
+                    showSnackbar(
+                        if (isVi) "Không thể mở trình cài đặt APK."
+                        else "Unable to launch Android package installer."
+                    )
+                }
+                return
+            }
+        }
+
+        viewModelScope.launch(Dispatchers.IO) {
+            _uiState.update {
+                it.copy(
+                    appUpdateState = it.appUpdateState.copy(
+                        isDownloading = true,
+                        downloadedBytes = 0L,
+                        totalBytes = release.apkSizeBytes,
+                        error = null
+                    )
+                )
+            }
+
+            val result = AppUpdater.downloadApk(
+                context = getApplication(),
+                release = release,
+                onProgress = { downloaded, total ->
+                    _uiState.update {
+                        it.copy(
+                            appUpdateState = it.appUpdateState.copy(
+                                downloadedBytes = downloaded,
+                                totalBytes = if (total > 0L) total else it.appUpdateState.totalBytes
+                            )
+                        )
+                    }
+                }
+            )
+
+            val isVi = _uiState.value.language == AppLanguage.VI
+            result.onSuccess { apkFile ->
+                _uiState.update {
+                    it.copy(
+                        appUpdateState = it.appUpdateState.copy(
+                            isDownloading = false,
+                            downloadedApkPath = apkFile.absolutePath,
+                            downloadedBytes = apkFile.length(),
+                            totalBytes = apkFile.length(),
+                            error = null
+                        )
+                    )
+                }
+                val launched = AppUpdater.launchApkInstaller(getApplication(), apkFile)
+                if (!launched) {
+                    showSnackbar(
+                        if (isVi) "Đã tải xong APK nhưng không thể mở trình cài đặt."
+                        else "APK downloaded, but failed to open package installer."
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        appUpdateState = it.appUpdateState.copy(
+                            isDownloading = false,
+                            error = err.message ?: (if (isVi) "Tải bản cập nhật thất bại." else "Update download failed.")
+                        )
+                    )
+                }
+            }
+        }
     }
 
     fun selectTab(tab: MainTab) {
