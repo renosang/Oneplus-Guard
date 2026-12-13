@@ -1419,34 +1419,37 @@ fun AppUpdateBottomSheet(
                 }
             }
 
-            // Release notes / changelog preview
+            // Release notes / changelog preview (GitHub Flavored Markdown)
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = colors.secondarySurface,
+                border = BorderStroke(1.dp, colors.cardBorder),
                 modifier = Modifier.fillMaxWidth()
             ) {
+                val rawChangelog = release.changelog.ifBlank {
+                    if (isVi) "Phiên bản mới với các cải tiến và bản sửa lỗi."
+                    else "New release with improvements and bug fixes."
+                }
+                val startsWithHeading = rawChangelog.trimStart().startsWith("# ")
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 80.dp, max = 220.dp)
+                        .heightIn(min = 100.dp, max = 360.dp)
                         .verticalScroll(rememberScrollState())
                         .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        text = release.title,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.textPrimary
-                    )
-                    Text(
-                        text = release.changelog.ifBlank {
-                            if (isVi) "Phiên bản mới với các cải tiến và bản sửa lỗi."
-                            else "New release with improvements and bug fixes."
-                        },
-                        fontSize = 12.sp,
-                        color = colors.textSecondary,
-                        lineHeight = 18.sp
+                    if (!startsWithHeading && release.title.isNotBlank()) {
+                        Text(
+                            text = release.title,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.textPrimary
+                        )
+                    }
+                    MarkdownContent(
+                        markdown = rawChangelog,
+                        language = language
                     )
                 }
             }
