@@ -5,7 +5,8 @@ enum class MainTab {
     UPDATES,
     POST_OTA,
     BACKUP,
-    MANUAL
+    MANUAL,
+    CUSTOMIZE
 }
 
 data class ExtractablePartition(

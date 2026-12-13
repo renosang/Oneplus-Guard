@@ -7,6 +7,7 @@ import android.content.Intent
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +21,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,6 +35,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.SystemUpdateAlt
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Scaffold
@@ -45,7 +49,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,6 +68,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.oneplusguard.app.data.AppLanguage
 import com.oneplusguard.app.data.GuardPartition
 import com.oneplusguard.app.data.MainTab
 import com.oneplusguard.app.data.PowerAction
@@ -69,6 +78,7 @@ import com.oneplusguard.app.ui.components.AppUpdateBottomSheet
 import com.oneplusguard.app.ui.components.AquamorphicFloatingNavBar
 import com.oneplusguard.app.ui.components.BackupScannerCard
 import com.oneplusguard.app.ui.components.ConfirmFlashBottomSheet
+import com.oneplusguard.app.ui.components.CustomizeTabContent
 import com.oneplusguard.app.ui.components.DeviceDashboardContent
 import com.oneplusguard.app.ui.components.DownloadManagerBottomSheet
 import com.oneplusguard.app.ui.components.ExtraPartitionsBottomSheet
@@ -87,10 +97,12 @@ import com.oneplusguard.app.ui.components.UpdateAndExtractTabContent
 import com.oneplusguard.app.ui.i18n.AppI18n
 import com.oneplusguard.app.ui.theme.AquamorphicTheme
 import com.oneplusguard.app.viewmodel.MainViewModel
+import shop.terramoor.github.io.settings.ColorLyricBridge
 
 @Composable
 fun MainScreen(viewModel: MainViewModel) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val lyricsState by ColorLyricBridge.uiState.collectAsStateWithLifecycle()
     val colors = AquamorphicTheme.colors
     val strings = AppI18n.strings
     val context = LocalContext.current
@@ -170,14 +182,38 @@ fun MainScreen(viewModel: MainViewModel) {
         }
     }
 
-    val navItems = remember(strings) {
+    val navItems = remember(strings, state.language) {
+        val guardLabel = if (state.language == AppLanguage.VI) "Bảo vệ" else "Guard"
         listOf(
             FloatingNavTabItem(MainTab.DEVICE, strings.tabDevice, Icons.Rounded.Smartphone),
             FloatingNavTabItem(MainTab.UPDATES, strings.tabUpdates, Icons.Rounded.SystemUpdateAlt),
-            FloatingNavTabItem(MainTab.POST_OTA, strings.tabPostOta, Icons.Rounded.Shield),
-            FloatingNavTabItem(MainTab.BACKUP, strings.tabBackup, Icons.Rounded.Backup),
-            FloatingNavTabItem(MainTab.MANUAL, strings.tabManual, Icons.Rounded.Memory)
+            FloatingNavTabItem(MainTab.POST_OTA, guardLabel, Icons.Rounded.Shield),
+            FloatingNavTabItem(MainTab.CUSTOMIZE, strings.tabCustomize, Icons.Rounded.Tune)
         )
+    }
+
+    val pagerState = rememberPagerState(
+        initialPage = when (state.selectedTab) {
+            MainTab.DEVICE -> 0
+            MainTab.UPDATES -> 1
+            MainTab.POST_OTA, MainTab.BACKUP, MainTab.MANUAL -> 2
+            MainTab.CUSTOMIZE -> 3
+        },
+        pageCount = { 4 }
+    )
+    val pagerScope = rememberCoroutineScope()
+    var guardSubTab by rememberSaveable { mutableIntStateOf(0) } // 0=Post-OTA, 1=Backup, 2=Manual
+
+    LaunchedEffect(pagerState.currentPage) {
+        val mapped = when (pagerState.currentPage) {
+            0 -> MainTab.DEVICE
+            1 -> MainTab.UPDATES
+            2 -> MainTab.POST_OTA
+            else -> MainTab.CUSTOMIZE
+        }
+        if (state.selectedTab != mapped) {
+            viewModel.selectTab(mapped)
+        }
     }
 
     Box(
@@ -313,56 +349,22 @@ fun MainScreen(viewModel: MainViewModel) {
         ) { innerPadding ->
             val isBusy = state.isImportingFile || state.flashLogState.isRunning
 
-            if (state.selectedTab == MainTab.BACKUP) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                        .padding(
-                            start = 16.dp,
-                            end = 16.dp,
-                            top = 6.dp,
-                            bottom = navBarHeightDp + 10.dp
-                        )
-                ) {
-                    BackupScannerCard(
-                        deviceInfo = state.deviceInfo,
-                        language = state.language,
-                        partitions = state.backupPartitions,
-                        isScanningPartitions = state.isScanningPartitions,
-                        isScanningSha = state.isScanningSha,
-                        isBusy = isBusy,
-                        onRescan = { viewModel.rescanBackupPartitions() },
-                        onToggleSelectAll = { viewModel.toggleSelectAllBackup(it) },
-                        onTogglePartition = { path, checked ->
-                            viewModel.toggleBackupPartition(path, checked)
-                        },
-                        onBackupSingle = { item -> viewModel.backupSinglePartition(item) },
-                        onBackupSelected = { viewModel.backupSelectedPartitions() },
-                        onOpenExtraPartitions = {
-                            showExtraPartitionsSheet = true
-                            viewModel.loadExtraPartitions()
-                        },
-                        onCopySha256 = copySha256,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            } else {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                        .verticalScroll(rememberScrollState())
-                        .padding(
-                            start = 16.dp,
-                            end = 16.dp,
-                            top = 6.dp,
-                            bottom = navBarHeightDp + 28.dp
-                        ),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    when (state.selectedTab) {
-                        MainTab.DEVICE -> {
+            HorizontalPager(
+                state = pagerState,
+                beyondViewportPageCount = 1,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) { page ->
+                when (page) {
+                    0 -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = navBarHeightDp + 28.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
                             DeviceDashboardContent(
                                 info = state.deviceInfo,
                                 language = state.language,
@@ -375,12 +377,20 @@ fun MainScreen(viewModel: MainViewModel) {
                                 }
                             )
                         }
+                    }
 
-                        MainTab.UPDATES -> {
-                            val regionOrder = listOf("IN", "EU", "GLO", "CN", "NA")
-                            val availableRegions = regionOrder.filter { it in state.otaRegionalVariants }
-                                .ifEmpty { listOf("IN", "EU", "GLO", "CN") }
+                    1 -> {
+                        val regionOrder = listOf("IN", "EU", "GLO", "CN", "NA")
+                        val availableRegions = regionOrder.filter { it in state.otaRegionalVariants }
+                            .ifEmpty { listOf("IN", "EU", "GLO", "CN") }
 
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = navBarHeightDp + 28.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
                             UpdateAndExtractTabContent(
                                 language = state.language,
                                 isRooted = state.deviceInfo.isRooted,
@@ -417,47 +427,171 @@ fun MainScreen(viewModel: MainViewModel) {
                                 }
                             )
                         }
+                    }
 
-                        MainTab.POST_OTA -> {
-                            PostOtaFlashCard(
-                                deviceInfo = state.deviceInfo,
+                    2 -> {
+                        // Guard Hub: 3-way Aquamorphic Segmented Pill (Post-OTA | Backup | Manual)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(start = 16.dp, end = 16.dp, top = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(50))
+                                    .background(colors.secondarySurface)
+                                    .padding(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                val subTabs = listOf(strings.tabPostOta, strings.tabBackup, strings.tabManual)
+                                subTabs.forEachIndexed { idx, label ->
+                                    val selected = guardSubTab == idx
+                                    val bg by animateColorAsState(
+                                        if (selected) colors.cardSurface else Color.Transparent,
+                                        label = "guard_sub_bg"
+                                    )
+                                    val txt by animateColorAsState(
+                                        if (selected) colors.primary else colors.textSecondary,
+                                        label = "guard_sub_txt"
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(50))
+                                            .background(bg)
+                                            .clickable { guardSubTab = idx }
+                                            .padding(vertical = 9.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            fontSize = 12.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            color = txt,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                }
+                            }
+
+                            when (guardSubTab) {
+                                0 -> {
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .verticalScroll(rememberScrollState())
+                                            .padding(bottom = navBarHeightDp + 24.dp)
+                                    ) {
+                                        PostOtaFlashCard(
+                                            deviceInfo = state.deviceInfo,
+                                            language = state.language,
+                                            profile = state.guardProfile,
+                                            selection = state.guardSelection,
+                                            isBusy = isBusy,
+                                            onLoadLatestBackup = { viewModel.loadFromLatestBackup() },
+                                            onTogglePartition = { part, checked ->
+                                                viewModel.toggleGuardPartition(part, checked)
+                                            },
+                                            onPickPartitionFile = { part ->
+                                                pendingGuardPartitionPick = part
+                                                guardFilePicker.launch(arrayOf("*/*"))
+                                            },
+                                            onClearPartitionFile = { part ->
+                                                viewModel.clearGuardPartition(part)
+                                            },
+                                            onCopySha256 = copySha256,
+                                            onFlashSelected = { viewModel.requestPostOtaFlash() }
+                                        )
+                                    }
+                                }
+
+                                1 -> {
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(bottom = navBarHeightDp + 10.dp)
+                                    ) {
+                                        BackupScannerCard(
+                                            deviceInfo = state.deviceInfo,
+                                            language = state.language,
+                                            partitions = state.backupPartitions,
+                                            isScanningPartitions = state.isScanningPartitions,
+                                            isScanningSha = state.isScanningSha,
+                                            isBusy = isBusy,
+                                            onRescan = { viewModel.rescanBackupPartitions() },
+                                            onToggleSelectAll = { viewModel.toggleSelectAllBackup(it) },
+                                            onTogglePartition = { path, checked ->
+                                                viewModel.toggleBackupPartition(path, checked)
+                                            },
+                                            onBackupSingle = { item -> viewModel.backupSinglePartition(item) },
+                                            onBackupSelected = { viewModel.backupSelectedPartitions() },
+                                            onOpenExtraPartitions = {
+                                                showExtraPartitionsSheet = true
+                                                viewModel.loadExtraPartitions()
+                                            },
+                                            onCopySha256 = copySha256,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
+                                }
+
+                                else -> {
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .verticalScroll(rememberScrollState())
+                                            .padding(bottom = navBarHeightDp + 24.dp)
+                                    ) {
+                                        ManualFlashCard(
+                                            deviceInfo = state.deviceInfo,
+                                            language = state.language,
+                                            selectedPartition = state.manualPartition,
+                                            slotTarget = state.manualSlotTarget,
+                                            stagedFile = state.stagedManualFile,
+                                            isBusy = isBusy,
+                                            onOpenPartitionPicker = { showPartitionPicker = true },
+                                            onSelectSlotTarget = { viewModel.selectManualSlotTarget(it) },
+                                            onPickManualFile = { manualFilePicker.launch(arrayOf("*/*")) },
+                                            onClearManualFile = { viewModel.clearManualFile() },
+                                            onFlashManual = { viewModel.requestManualFlash() }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    else -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(
+                                    start = 16.dp,
+                                    end = 16.dp,
+                                    top = 6.dp,
+                                    bottom = navBarHeightDp + 10.dp
+                                )
+                        ) {
+                            CustomizeTabContent(
                                 language = state.language,
-                                profile = state.guardProfile,
-                                selection = state.guardSelection,
-                                isBusy = isBusy,
-                                onLoadLatestBackup = { viewModel.loadFromLatestBackup() },
-                                onTogglePartition = { part, checked ->
-                                    viewModel.toggleGuardPartition(part, checked)
+                                isRooted = state.deviceInfo.isRooted,
+                                lyricsState = lyricsState,
+                                onRefreshLspStatus = { ColorLyricBridge.refresh() },
+                                onRestartSystemUi = { viewModel.restartSystemUi() },
+                                onResetLyricsDefaults = {
+                                    ColorLyricBridge.resetDefaults()
+                                    viewModel.showSnackbar(
+                                        if (state.language == AppLanguage.VI) "Đã khôi phục cài đặt lời bài hát mặc định."
+                                        else "Reset Fluid Cloud Lyrics settings to default."
+                                    )
                                 },
-                                onPickPartitionFile = { part ->
-                                    pendingGuardPartitionPick = part
-                                    guardFilePicker.launch(arrayOf("*/*"))
-                                },
-                                onClearPartitionFile = { part ->
-                                    viewModel.clearGuardPartition(part)
-                                },
-                                onCopySha256 = copySha256,
-                                onFlashSelected = { viewModel.requestPostOtaFlash() }
+                                onShowMessage = { msg -> viewModel.showSnackbar(msg) },
+                                modifier = Modifier.fillMaxSize()
                             )
                         }
-
-                        MainTab.MANUAL -> {
-                            ManualFlashCard(
-                                deviceInfo = state.deviceInfo,
-                                language = state.language,
-                                selectedPartition = state.manualPartition,
-                                slotTarget = state.manualSlotTarget,
-                                stagedFile = state.stagedManualFile,
-                                isBusy = isBusy,
-                                onOpenPartitionPicker = { showPartitionPicker = true },
-                                onSelectSlotTarget = { viewModel.selectManualSlotTarget(it) },
-                                onPickManualFile = { manualFilePicker.launch(arrayOf("*/*")) },
-                                onClearManualFile = { viewModel.clearManualFile() },
-                                onFlashManual = { viewModel.requestManualFlash() }
-                            )
-                        }
-
-                        MainTab.BACKUP -> Unit
                     }
                 }
             }
@@ -475,11 +609,24 @@ fun MainScreen(viewModel: MainViewModel) {
             )
         }
 
-        // Floating animated pill navigation bar (OTA-Pulse spring physics + ColorOS 17 Aquamorphic)
+        // Floating animated pill navigation bar (4 compact tabs synced with HorizontalPager swipe)
         AquamorphicFloatingNavBar(
             items = navItems,
-            selectedTab = state.selectedTab,
-            onSelectTab = { viewModel.selectTab(it) },
+            selectedTab = when (pagerState.currentPage) {
+                0 -> MainTab.DEVICE
+                1 -> MainTab.UPDATES
+                2 -> MainTab.POST_OTA
+                else -> MainTab.CUSTOMIZE
+            },
+            onSelectTab = { tab ->
+                val targetPage = when (tab) {
+                    MainTab.DEVICE -> 0
+                    MainTab.UPDATES -> 1
+                    MainTab.POST_OTA, MainTab.BACKUP, MainTab.MANUAL -> 2
+                    MainTab.CUSTOMIZE -> 3
+                }
+                pagerScope.launch { pagerState.animateScrollToPage(targetPage) }
+            },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .onGloballyPositioned { coords ->

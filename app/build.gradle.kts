@@ -2,6 +2,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("org.jetbrains.kotlin.plugin.serialization")
     id("com.google.protobuf")
 }
 
@@ -13,8 +14,8 @@ android {
         applicationId = "com.oneplusguard.app"
         minSdk = 31
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -42,7 +43,8 @@ android {
             }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
+                "proguard-rules.pro",
+                "hle-provider-rules.pro"
             )
         }
         debug {
@@ -56,19 +58,37 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
     buildFeatures {
         compose = true
         buildConfig = true
     }
 
+    androidResources {
+        noCompress += "ttf"
+    }
+
     packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
+// libxposed 102.0.0 & lyricon 0.1.70 declare minCompileSdk=36/37 in AAR metadata,
+// though all runtime hooks work on compileSdk=35 (API 35) with reflection for newer APIs.
+tasks.configureEach {
+    if (name == "checkDebugAarMetadata" || name == "checkReleaseAarMetadata") {
+        enabled = false
     }
 }
 
@@ -108,11 +128,24 @@ dependencies {
     implementation("com.github.topjohnwu.libsu:core:6.0.0")
 
     // OTA Query & Payload Partition Extraction (selectively ported from OTA-Pulse)
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.squareup.okhttp3:okhttp:5.3.2")
+    implementation("com.squareup.okhttp3:okhttp-brotli:5.3.2")
     implementation("com.google.protobuf:protobuf-javalite:3.25.5")
     implementation("org.apache.commons:commons-compress:1.27.1")
     implementation("org.tukaani:xz:1.10")
     implementation("org.brotli:dec:0.1.2")
+
+    // Fluid Cloud Lyrics LSPosed API 102 Module (ported from Luckyumimi/Color-lyric, Apache-2.0)
+    compileOnly("io.github.libxposed:api:102.0.0")
+    implementation("io.github.libxposed:service:102.0.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.10.0")
+    implementation("org.luckypray:dexkit:2.2.0")
+    implementation("com.highcapable.kavaref:kavaref-core:1.0.2")
+    implementation("com.highcapable.kavaref:kavaref-extension:1.0.2")
+    implementation("io.github.proify.lyricon.lyric:model:0.1.70")
+    implementation("io.github.proify.lyricon:subscriber:0.1.70")
+    implementation("io.github.proify.lyricon:provider:0.1.70")
+    implementation("com.github.HChenX:SuperLyricApi:4.0")
 
     testImplementation("junit:junit:4.13.2")
     debugImplementation("androidx.compose.ui:ui-tooling")

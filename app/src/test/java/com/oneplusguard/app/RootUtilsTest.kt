@@ -97,9 +97,16 @@ class RootUtilsTest {
     }
 
     @Test
-    fun `chipset resolver maps Qualcomm SM8650 to Snapdragon 8 Gen 3`() {
+    fun `chipset resolver maps exact SoC model before shared board platform`() {
         assertEquals("Snapdragon 8 Gen 3", RootUtils.resolveChipsetName("SM8650", "pineapple"))
+        assertEquals("Snapdragon 7+ Gen 3", RootUtils.resolveChipsetName("SM7675", "pineapple"))
+        assertEquals("Snapdragon 8s Gen 3", RootUtils.resolveChipsetName("SM8635", "pineapple"))
         assertEquals("Snapdragon 8 Elite", RootUtils.resolveChipsetName("SM8750", "sun"))
+        assertEquals("Snapdragon 8 Elite Gen 5", RootUtils.resolveChipsetName("SM8850", "canoe"))
+        assertEquals("Snapdragon 8s Gen 4", RootUtils.resolveChipsetName("SM8735", "pineapple"))
+        assertEquals("Dimensity 9400", RootUtils.resolveChipsetName("MT6991", "mt6991"))
+        // Unknown SoC model should return its real code rather than falling back to shared platform
+        assertEquals("SM9999", RootUtils.resolveChipsetName("SM9999", "pineapple"))
     }
 
     @Test

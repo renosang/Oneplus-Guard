@@ -154,26 +154,78 @@ object RootUtils {
         return if (clean.length > 20) "${clean.take(8)}...${clean.takeLast(8)}" else clean
     }
 
-    fun resolveChipsetName(socModel: String, boardPlatform: String): String {
+    fun resolveChipsetName(
+        socModel: String,
+        boardPlatform: String,
+        cpuInfoProp: String = ""
+    ): String {
         val code = socModel.trim().uppercase()
         val platform = boardPlatform.trim().lowercase()
-        return when {
-            code.contains("SM8750") || platform == "sun" -> "Snapdragon 8 Elite"
-            code.contains("SM8650") || platform == "pineapple" -> "Snapdragon 8 Gen 3"
-            code.contains("SM8635") || platform == "cliffs" -> "Snapdragon 8s Gen 3"
-            code.contains("SM8550") || platform == "kalama" -> "Snapdragon 8 Gen 2"
-            code.contains("SM8475") || platform == "cape" -> "Snapdragon 8+ Gen 1"
-            code.contains("SM8450") || platform == "taro" -> "Snapdragon 8 Gen 1"
-            code.contains("SM8350") || platform == "lahaina" -> "Snapdragon 888"
+        val cpuInfo = cpuInfoProp.trim()
+
+        // 1. Exact SoC model code ALWAYS takes precedence over shared board platform codenames
+        //    (e.g., SM7675 / SM8635 can share "pineapple" board platform with SM8650).
+        val byCode = when {
+            code.contains("SM8850") -> "Snapdragon 8 Elite Gen 5"
+            code.contains("SM8845") -> "Snapdragon 8 Gen 5"
+            code.contains("SM8750") -> "Snapdragon 8 Elite"
+            code.contains("SM8735") -> "Snapdragon 8s Gen 4"
+            code.contains("SM8650") -> "Snapdragon 8 Gen 3"
+            code.contains("SM8635") -> "Snapdragon 8s Gen 3"
+            code.contains("SM8550") -> "Snapdragon 8 Gen 2"
+            code.contains("SM8475") -> "Snapdragon 8+ Gen 1"
+            code.contains("SM8450") -> "Snapdragon 8 Gen 1"
+            code.contains("SM8350") -> "Snapdragon 888"
+            code.contains("SM8250") -> "Snapdragon 865 / 870"
             code.contains("SM7675") -> "Snapdragon 7+ Gen 3"
             code.contains("SM7550") -> "Snapdragon 7 Gen 3"
+            code.contains("SM7475") -> "Snapdragon 7+ Gen 2"
+            code.contains("SM7435") -> "Snapdragon 7s Gen 2"
+            code.contains("SM7635") -> "Snapdragon 7s Gen 3"
+            code.contains("SM6450") -> "Snapdragon 6 Gen 1"
+            code.contains("SM6375") -> "Snapdragon 695"
+            code.contains("MT6993") -> "Dimensity 9500"
             code.contains("MT6991") -> "Dimensity 9400"
             code.contains("MT6989") -> "Dimensity 9300"
             code.contains("MT6985") -> "Dimensity 9200"
             code.contains("MT6983") -> "Dimensity 9000"
-            code.isNotBlank() -> code
-            platform.isNotBlank() -> platform.uppercase()
-            else -> Build.HARDWARE ?: "Unknown SoC"
+            code.contains("MT6899") -> "Dimensity 8400"
+            code.contains("MT6897") -> "Dimensity 8300"
+            code.contains("MT6895") -> "Dimensity 8100 / 8200"
+            code.contains("MT6877") -> "Dimensity 1080 / 900"
+            else -> null
+        }
+        if (byCode != null) return byCode
+
+        // 2. If ColorOS exposes a human-readable CPU name (e.g. "Snapdragon 8 Elite"), use it.
+        if (cpuInfo.isNotBlank() &&
+            (cpuInfo.contains("Snapdragon", ignoreCase = true) ||
+                cpuInfo.contains("Dimensity", ignoreCase = true) ||
+                cpuInfo.contains("MediaTek", ignoreCase = true) ||
+                cpuInfo.contains("Qualcomm", ignoreCase = true))
+        ) {
+            return cpuInfo
+                .removePrefix("Qualcomm ")
+                .removePrefix("MediaTek ")
+                .trim()
+        }
+
+        // 3. If socModel itself is non-blank (e.g. a newer/unlisted SMxxxx or MTxxxx code),
+        //    show the real code instead of guessing from a shared board platform!
+        if (code.isNotBlank() && code != "UNKNOWN") return socModel.trim()
+
+        // 4. Fallback to board platform only when socModel is unavailable.
+        return when (platform) {
+            "canoe" -> "Snapdragon 8 Elite Gen 5"
+            "sun" -> "Snapdragon 8 Elite"
+            "pineapple" -> "Snapdragon 8 Gen 3"
+            "cliffs" -> "Snapdragon 8s Gen 3"
+            "kalama" -> "Snapdragon 8 Gen 2"
+            "cape" -> "Snapdragon 8+ Gen 1"
+            "taro" -> "Snapdragon 8 Gen 1"
+            "lahaina" -> "Snapdragon 888"
+            "kona" -> "Snapdragon 865"
+            else -> if (platform.isNotBlank()) platform.uppercase() else (Build.HARDWARE ?: "Unknown SoC")
         }
     }
 
@@ -242,7 +294,19 @@ object RootUtils {
             runSingleLine("getprop $prop").takeIf { it.isNotBlank() }
         }.orEmpty()
 
-        val socProp = runSingleLine("getprop ro.soc.model").ifBlank { socFromBuild }
+        val socProp = listOf(
+            "ro.soc.model",
+            "ro.hardware.chipname",
+            "ro.boot.hardware.soc"
+        ).firstNotNullOfOrNull { prop ->
+            runSingleLine("getprop $prop").takeIf { it.isNotBlank() && !it.equals("unknown", ignoreCase = true) }
+        } ?: socFromBuild
+        val cpuInfoProp = listOf(
+            "ro.vendor.oplus.cpu.info",
+            "ro.oplus.cpu.info"
+        ).firstNotNullOfOrNull { prop ->
+            runSingleLine("getprop $prop").takeIf { it.isNotBlank() }
+        }.orEmpty()
         val boardPlatform = runSingleLine("getprop ro.board.platform")
         val displayId = runSingleLine("getprop ro.build.display.id").ifBlank { Build.DISPLAY ?: "Unknown" }
         val activeSlot = runSingleLine("getprop ro.boot.slot_suffix")
@@ -260,7 +324,7 @@ object RootUtils {
             device = device,
             androidVersion = androidVer,
             osDisplayId = displayId,
-            chipset = resolveChipsetName(socProp, boardPlatform),
+            chipset = resolveChipsetName(socProp, boardPlatform, cpuInfoProp),
             ramStorage = ramStorage,
             activeSlot = activeSlot,
             inactiveSlot = inactiveSlot,

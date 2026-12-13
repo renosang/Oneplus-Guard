@@ -39,6 +39,7 @@ import com.oneplusguard.app.ota.query.OtaQueryConfig
 import com.oneplusguard.app.ota.query.OtaUpdate
 import com.oneplusguard.app.ota.query.OtaUtils.resolvedOtaVersion
 import com.oneplusguard.app.ota.query.SystemOtaDbReader
+import shop.terramoor.github.io.settings.ColorLyricBridge
 import kotlinx.coroutines.Job
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -1051,6 +1052,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (!ok) {
                 showSnackbar("Không thể thực thi lệnh '${action.command}' (kiểm tra quyền Root).")
             }
+        }
+    }
+
+    fun restartSystemUi() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val isVi = _uiState.value.language == AppLanguage.VI
+            val ok = ColorLyricBridge.restartSystemUiWithRoot()
+            showSnackbar(
+                if (ok) {
+                    if (isVi) "Đã khởi động lại SystemUI." else "SystemUI restarted."
+                } else {
+                    if (isVi) "Cần quyền Root để khởi động lại SystemUI." else "Root access is required to restart SystemUI."
+                }
+            )
         }
     }
 

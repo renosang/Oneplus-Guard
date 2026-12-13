@@ -4,6 +4,23 @@ All notable changes to **OnePlus Guard** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-12-13
+
+See full bilingual release notes in [changelogs/v1.3.0.md](changelogs/v1.3.0.md).
+
+### Added
+- **Customize Tab (`Tùy biến`) & Fluid Cloud Lyrics (LSPosed API 100–102):** Dual-mode Root + optional LSPosed integration (adapted from `Luckyumimi/Color-lyric`, Apache-2.0) supporting 1–2 line lyrics, word-by-word highlight & lift, blurred album artwork, dynamic album color tint (`Gradient` / `OKLCH` / `Texture`), border progress, HDR highlight, AOD lyrics (ColorOS 16/17), Bound Music Players selector, 12-source priority ordering, Manual Lyrics Search with Now Playing auto-fill & artwork thumbnails, inline Recent Cached Lyrics, Auto-Translate (free Google Translate + DeepSeek/OpenAI/OpenRouter AI API), and 1-tap Root `Restart SystemUI`.
+- **Horizontal Swipe Navigation (`HorizontalPager`):** Swipe left/right smoothly across all 4 main tabs.
+
+### Fixed
+- **Chipset Detection (`RootUtils`):** Fixed false `Snapdragon 8 Gen 3` detection on shared `pineapple` board platforms; prioritized exact SoC model lookup and expanded newer Qualcomm/MediaTek SoCs.
+- **LSPosed Service Binding:** Switched to official `XposedProvider` and expanded `module.prop` to `minApiVersion=100` / `targetApiVersion=102`.
+- **Fluid Cloud Edge Clearance:** Prevented mini album cover and waveform from overlapping lyrics across all capsule widths.
+
+### Improved
+- **Compact 4-Tab Floating Pill NavBar:** Streamlined to `Device` · `Updates` · `Guard` (`Post-OTA` / `Backup` / `Manual`) · `Customize`.
+- **Viewport-Fitted Customize Layout:** 2-row header card + 4 compact inner categories (`Lyrics` · `Display` · `Effects` · `Sources`) cleanly above the NavBar with marquee song titles and cached album covers.
+
 ## [1.2.0] - 2026-12-13
 
 ### Added

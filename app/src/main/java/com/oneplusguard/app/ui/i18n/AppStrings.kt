@@ -14,12 +14,13 @@ data class AppStrings(
     val settings: String,
     val powerOptions: String,
 
-    // 5 Tabs
+    // 6 Tabs
     val tabDevice: String,
     val tabUpdates: String,
     val tabPostOta: String,
     val tabBackup: String,
     val tabManual: String,
+    val tabCustomize: String,
 
     // Tab 1: Device Info
     val readingDeviceInfo: String,
@@ -142,6 +143,7 @@ val ViStrings = AppStrings(
     tabPostOta = "Sau OTA",
     tabBackup = "Sao lưu",
     tabManual = "Thủ công",
+    tabCustomize = "Tùy biến",
 
     readingDeviceInfo = "Đang đọc thông tin thiết bị...",
     chipsetLabel = "Vi xử lý",
@@ -256,6 +258,7 @@ val EnStrings = AppStrings(
     tabPostOta = "Post-OTA",
     tabBackup = "Backup",
     tabManual = "Manual",
+    tabCustomize = "Customize",
 
     readingDeviceInfo = "Reading device information...",
     chipsetLabel = "Chipset",
