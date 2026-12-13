@@ -151,7 +151,7 @@ fun SettingsBottomSheet(
             )
 
             // Section 1: Appearance (OTA-Pulse style grouped card)
-            SettingsSectionLabel(if (isVi) "GIAO DIá»†N & HIá»‚N THá»Š" else "APPEARANCE")
+            SettingsSectionLabel(if (isVi) "GIAO DIỆN & HIỂN THỊ" else "APPEARANCE")
             Surface(
                 shape = RoundedCornerShape(22.dp),
                 color = colors.cardSurface,
@@ -215,8 +215,8 @@ fun SettingsBottomSheet(
                     // AMOLED Pure Black toggle
                     SettingsToggleRow(
                         icon = Icons.Rounded.DarkMode,
-                        title = if (isVi) "Cháº¿ Ä‘á»™ AMOLED Ä‘en sÃ¢u" else "AMOLED Pure Black",
-                        subtitle = if (isVi) "LÃ m tá»‘i sÃ¢u cÃ¡c tháº» khi dÃ¹ng giao diá»‡n Tá»‘i" else "Deeper black cards in Dark Mode",
+                        title = if (isVi) "Chế độ AMOLED đen sâu" else "AMOLED Pure Black",
+                        subtitle = if (isVi) "Làm tối sâu các thẻ khi dùng giao diện Tối" else "Deeper black cards in Dark Mode",
                         checked = amoledDark,
                         onCheckedChange = onToggleAmoledDark
                     )
@@ -289,7 +289,7 @@ fun SettingsBottomSheet(
             }
 
             // Section 2: OTA & Safety (OTA-Pulse style switches)
-            SettingsSectionLabel(if (isVi) "OTA & AN TOÃ€N" else "OTA & SAFETY")
+            SettingsSectionLabel(if (isVi) "OTA & AN TOÀN" else "OTA & SAFETY")
             Surface(
                 shape = RoundedCornerShape(22.dp),
                 color = colors.cardSurface,
@@ -302,8 +302,8 @@ fun SettingsBottomSheet(
                 ) {
                     SettingsToggleRow(
                         icon = Icons.Rounded.Security,
-                        title = if (isVi) "Tá»± Ä‘á»™ng kiá»ƒm tra ARB" else "Auto ARB Detection",
-                        subtitle = if (isVi) "Tá»± Ä‘á»c xbl_config qua HTTP Range Ä‘á»ƒ kiá»ƒm tra Anti-Rollback"
+                        title = if (isVi) "Tự động kiểm tra ARB" else "Auto ARB Detection",
+                        subtitle = if (isVi) "Tự đọc xbl_config qua HTTP Range để kiểm tra Anti-Rollback"
                         else "Inspect xbl_config via HTTP Range for Anti-Rollback status",
                         checked = autoArbDetection,
                         onCheckedChange = onToggleAutoArb
@@ -313,8 +313,8 @@ fun SettingsBottomSheet(
 
                     SettingsToggleRow(
                         icon = Icons.Rounded.Vibration,
-                        title = if (isVi) "Pháº£n há»“i rung (Haptic)" else "Haptic Feedback",
-                        subtitle = if (isVi) "Rung nháº¹ khi chuyá»ƒn tab vÃ  báº¥m thao tÃ¡c"
+                        title = if (isVi) "Phản hồi rung (Haptic)" else "Haptic Feedback",
+                        subtitle = if (isVi) "Rung nhẹ khi chuyển tab và bấm thao tác"
                         else "Subtle tactile tick when navigating tabs",
                         checked = hapticEnabled,
                         onCheckedChange = onToggleHaptic
@@ -323,7 +323,7 @@ fun SettingsBottomSheet(
             }
 
             // Section 3: Storage Paths & Version
-            SettingsSectionLabel(if (isVi) "LÆ¯U TRá»® & THÃ”NG TIN" else "STORAGE & ABOUT")
+            SettingsSectionLabel(if (isVi) "LƯU TRỮ & THÔNG TIN" else "STORAGE & ABOUT")
             Surface(
                 shape = RoundedCornerShape(22.dp),
                 color = colors.cardSurface,
@@ -335,8 +335,8 @@ fun SettingsBottomSheet(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     StoragePathRow("Firmware OTA", "/sdcard/OnePlus Guard/Firmware/")
-                    StoragePathRow(if (isVi) "Báº£n sao lÆ°u" else "Backups", "/sdcard/OnePlus Guard/Backup/")
-                    StoragePathRow(if (isVi) "TrÃ­ch xuáº¥t" else "Extracted", "/sdcard/OnePlus Guard/Extracted/")
+                    StoragePathRow(if (isVi) "Bản sao lưu" else "Backups", "/sdcard/OnePlus Guard/Backup/")
+                    StoragePathRow(if (isVi) "Trích xuất" else "Extracted", "/sdcard/OnePlus Guard/Extracted/")
                     HorizontalDivider(color = colors.cardBorder, thickness = 1.dp)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -385,16 +385,16 @@ fun SettingsBottomSheet(
                             )
                             Column {
                                 Text(
-                                    text = if (isVi) "Cáº­p nháº­t á»©ng dá»¥ng" else "App Update",
+                                    text = if (isVi) "Cập nhật ứng dụng" else "App Update",
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = colors.textPrimary
                                 )
                                 Text(
                                     text = when {
-                                        appUpdateState.isChecking -> if (isVi) "Äang kiá»ƒm tra GitHub Releases..." else "Checking GitHub Releases..."
-                                        availableRel != null -> if (isVi) "CÃ³ báº£n má»›i ${availableRel.tagName} â€” cháº¡m Ä‘á»ƒ cáº­p nháº­t" else "New version ${availableRel.tagName} available"
-                                        else -> if (isVi) "Kiá»ƒm tra báº£n phÃ¡t hÃ nh má»›i nháº¥t" else "Check GitHub Releases for updates"
+                                        appUpdateState.isChecking -> if (isVi) "Đang kiểm tra GitHub Releases..." else "Checking GitHub Releases..."
+                                        availableRel != null -> if (isVi) "Có bản mới ${availableRel.tagName} — chạm để cập nhật" else "New version ${availableRel.tagName} available"
+                                        else -> if (isVi) "Kiểm tra bản phát hành mới nhất" else "Check GitHub Releases for updates"
                                     },
                                     fontSize = 11.sp,
                                     color = if (availableRel != null) colors.primary else colors.textSecondary
@@ -417,7 +417,7 @@ fun SettingsBottomSheet(
                                     text = if (availableRel != null) {
                                         availableRel.tagName
                                     } else {
-                                        if (isVi) "Kiá»ƒm tra" else "Check"
+                                        if (isVi) "Kiểm tra" else "Check"
                                     },
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
@@ -457,14 +457,14 @@ fun SettingsBottomSheet(
                             )
                             Column {
                                 Text(
-                                    text = if (isVi) "Nháº­t kÃ½ thay Ä‘á»•i" else "Changelog",
+                                    text = if (isVi) "Nhật ký thay đổi" else "Changelog",
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = colors.textPrimary
                                 )
                                 Text(
                                     text = if (isVi) {
-                                        "Xem thay Ä‘á»•i cá»§a v${BuildConfig.VERSION_NAME} & cÃ¡c báº£n trÆ°á»›c"
+                                        "Xem thay đổi của v${BuildConfig.VERSION_NAME} & các bản trước"
                                     } else {
                                         "View notes for v${BuildConfig.VERSION_NAME} & past releases"
                                     },
@@ -1222,7 +1222,7 @@ fun FlashLogBottomSheet(
 
             if (showDiagnosis) {
                 val diagnosis = state.errorDiagnosis!!
-                val isVi = strings.close == "ÄÃ³ng"
+                val isVi = strings.close == "Đóng"
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = colors.danger.copy(alpha = 0.10f),
@@ -1238,14 +1238,14 @@ fun FlashLogBottomSheet(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = (if (isVi) "NguyÃªn nhÃ¢n: " else "Cause: ") + diagnosis.cause,
+                            text = (if (isVi) "Nguyên nhân: " else "Cause: ") + diagnosis.cause,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = colors.danger,
                             lineHeight = 17.sp
                         )
                         Text(
-                            text = (if (isVi) "Äá» xuáº¥t xá»­ lÃ½:\n" else "Suggested fix:\n") + diagnosis.suggestion,
+                            text = (if (isVi) "Đề xuất xử lý:\n" else "Suggested fix:\n") + diagnosis.suggestion,
                             fontSize = 12.sp,
                             color = colors.textPrimary,
                             lineHeight = 17.sp
@@ -1462,19 +1462,19 @@ fun AppUpdateBottomSheet(
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (isVi) "CÃ³ báº£n cáº­p nháº­t má»›i" else "Update Available",
+                        text = if (isVi) "Có bản cập nhật mới" else "Update Available",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = colors.textPrimary
                     )
                     Text(
                         text = buildString {
-                            append("v${BuildConfig.VERSION_NAME} â†’ ${release.tagName}")
+                            append("v${BuildConfig.VERSION_NAME} → ${release.tagName}")
                             if (release.apkSizeBytes > 0L) {
-                                append(" Â· ${RootUtils.formatBytes(release.apkSizeBytes)}")
+                                append(" · ${RootUtils.formatBytes(release.apkSizeBytes)}")
                             }
                             if (release.publishedAt.isNotBlank()) {
-                                append(" Â· ${release.publishedAt}")
+                                append(" · ${release.publishedAt}")
                             }
                         },
                         fontSize = 12.sp,
@@ -1492,7 +1492,7 @@ fun AppUpdateBottomSheet(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 val rawChangelog = release.changelog.ifBlank {
-                    if (isVi) "PhiÃªn báº£n má»›i vá»›i cÃ¡c cáº£i tiáº¿n vÃ  báº£n sá»­a lá»—i."
+                    if (isVi) "Phiên bản mới với các cải tiến và bản sửa lỗi."
                     else "New release with improvements and bug fixes."
                 }
                 val startsWithHeading = rawChangelog.trimStart().startsWith("# ")
@@ -1536,7 +1536,7 @@ fun AppUpdateBottomSheet(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = if (isVi) "Äang táº£i ${release.apkFileName}..." else "Downloading ${release.apkFileName}...",
+                            text = if (isVi) "Đang tải ${release.apkFileName}..." else "Downloading ${release.apkFileName}...",
                             fontSize = 11.sp,
                             color = colors.textSecondary,
                             maxLines = 1,
@@ -1584,7 +1584,7 @@ fun AppUpdateBottomSheet(
                         .height(50.dp)
                 ) {
                     Text(
-                        text = if (isVi) "Bá» qua" else "Skip",
+                        text = if (isVi) "Bỏ qua" else "Skip",
                         color = colors.textPrimary,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -1614,10 +1614,10 @@ fun AppUpdateBottomSheet(
                 ) {
                     Text(
                         text = when {
-                            state.isDownloading -> if (isVi) "Äang táº£i..." else "Downloading..."
-                            isDownloaded -> if (isVi) "CÃ i Ä‘áº·t ngay" else "Install Now"
-                            hasApk -> if (isVi) "Táº£i & CÃ i Ä‘áº·t" else "Download & Install"
-                            else -> if (isVi) "Má»Ÿ trÃªn GitHub" else "Open on GitHub"
+                            state.isDownloading -> if (isVi) "Đang tải..." else "Downloading..."
+                            isDownloaded -> if (isVi) "Cài đặt ngay" else "Install Now"
+                            hasApk -> if (isVi) "Tải & Cài đặt" else "Download & Install"
+                            else -> if (isVi) "Mở trên GitHub" else "Open on GitHub"
                         },
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -1681,16 +1681,16 @@ fun ChangelogBottomSheet(
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (isVi) "Nháº­t kÃ½ thay Ä‘á»•i" else "Changelog",
+                        text = if (isVi) "Nhật ký thay đổi" else "Changelog",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = colors.textPrimary
                     )
                     Text(
                         text = buildString {
-                            append(if (isVi) "Äang cÃ i: $installedTag" else "Installed: $installedTag")
+                            append(if (isVi) "Đang cài: $installedTag" else "Installed: $installedTag")
                             if (selected != null && selected.publishedAt.isNotBlank()) {
-                                append(" Â· ${selected.publishedAt}")
+                                append(" · ${selected.publishedAt}")
                             }
                         },
                         fontSize = 12.sp,
@@ -1778,7 +1778,7 @@ fun ChangelogBottomSheet(
                     when {
                         selected != null -> {
                             val raw = selected.changelog.ifBlank {
-                                if (isVi) "ChÆ°a cÃ³ ghi chÃº thay Ä‘á»•i cho phiÃªn báº£n nÃ y."
+                                if (isVi) "Chưa có ghi chú thay đổi cho phiên bản này."
                                 else "No release notes available for this version."
                             }
                             if (!raw.trimStart().startsWith("# ") && selected.title.isNotBlank()) {
@@ -1797,7 +1797,7 @@ fun ChangelogBottomSheet(
 
                         state.isLoading -> {
                             Text(
-                                text = if (isVi) "Äang táº£i nháº­t kÃ½ thay Ä‘á»•i tá»« GitHub..." else "Loading changelog from GitHub...",
+                                text = if (isVi) "Đang tải nhật ký thay đổi từ GitHub..." else "Loading changelog from GitHub...",
                                 fontSize = 12.5.sp,
                                 color = colors.textSecondary
                             )
@@ -1813,7 +1813,7 @@ fun ChangelogBottomSheet(
 
                         else -> {
                             Text(
-                                text = if (isVi) "ChÆ°a cÃ³ dá»¯ liá»‡u nháº­t kÃ½ thay Ä‘á»•i." else "No changelog data available.",
+                                text = if (isVi) "Chưa có dữ liệu nhật ký thay đổi." else "No changelog data available.",
                                 fontSize = 12.5.sp,
                                 color = colors.textSecondary
                             )
@@ -1862,7 +1862,7 @@ fun ChangelogBottomSheet(
                         .height(48.dp)
                 ) {
                     Text(
-                        text = if (isVi) "ÄÃ³ng" else "Close",
+                        text = if (isVi) "Đóng" else "Close",
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         softWrap = false
