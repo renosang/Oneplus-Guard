@@ -112,6 +112,19 @@ data class AppUpdateState(
         } else 0f
 }
 
+data class ChangelogHistoryState(
+    val showSheet: Boolean = false,
+    val isLoading: Boolean = false,
+    val releases: List<AppReleaseInfo> = emptyList(),
+    val selectedTag: String = "",
+    val error: String? = null
+) {
+    val selectedRelease: AppReleaseInfo?
+        get() = releases.firstOrNull {
+            AppUpdater.normalizeTag(it.tagName) == AppUpdater.normalizeTag(selectedTag)
+        } ?: releases.firstOrNull()
+}
+
 data class MainUiState(
     val selectedTab: MainTab = MainTab.DEVICE,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
@@ -161,7 +174,8 @@ data class MainUiState(
     val snackbarMessage: String? = null,
     val pendingConfirmJobs: List<FlashJobItem>? = null,
     val flashLogState: FlashLogState = FlashLogState(),
-    val appUpdateState: AppUpdateState = AppUpdateState()
+    val appUpdateState: AppUpdateState = AppUpdateState(),
+    val changelogHistoryState: ChangelogHistoryState = ChangelogHistoryState()
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -275,6 +289,85 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (_uiState.value.appUpdateState.isDownloading) return
         _uiState.update {
             it.copy(appUpdateState = it.appUpdateState.copy(showSheet = false, error = null))
+        }
+    }
+
+    fun openChangelogSheet() {
+        val currentTag = AppUpdater.normalizeTag(BuildConfig.VERSION_NAME)
+        val existing = _uiState.value.changelogHistoryState.releases
+        val bundled = if (existing.isEmpty()) {
+            AppUpdater.loadBundledChangelogs(getApplication())
+        } else {
+            existing
+        }
+        val initialSelected = _uiState.value.changelogHistoryState.selectedTag.ifBlank {
+            bundled.firstOrNull { AppUpdater.normalizeTag(it.tagName) == currentTag }?.tagName
+                ?: bundled.firstOrNull()?.tagName
+                ?: currentTag
+        }
+
+        _uiState.update {
+            it.copy(
+                changelogHistoryState = it.changelogHistoryState.copy(
+                    showSheet = true,
+                    isLoading = true,
+                    releases = bundled,
+                    selectedTag = initialSelected,
+                    error = null
+                )
+            )
+        }
+
+        viewModelScope.launch(Dispatchers.IO) {
+            val bundledNow = AppUpdater.loadBundledChangelogs(getApplication())
+            AppUpdater.fetchReleaseHistory().onSuccess { remote ->
+                val merged = AppUpdater.mergeReleaseLists(remote = remote, bundled = bundledNow)
+                _uiState.update { state ->
+                    val currentSel = state.changelogHistoryState.selectedTag
+                    val nextSel = if (merged.any { AppUpdater.normalizeTag(it.tagName) == AppUpdater.normalizeTag(currentSel) }) {
+                        currentSel
+                    } else {
+                        merged.firstOrNull { AppUpdater.normalizeTag(it.tagName) == currentTag }?.tagName
+                            ?: merged.firstOrNull()?.tagName
+                            ?: currentTag
+                    }
+                    state.copy(
+                        changelogHistoryState = state.changelogHistoryState.copy(
+                            isLoading = false,
+                            releases = merged,
+                            selectedTag = nextSel,
+                            error = null
+                        )
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update { state ->
+                    val fallback = if (state.changelogHistoryState.releases.isNotEmpty()) {
+                        state.changelogHistoryState.releases
+                    } else {
+                        bundledNow
+                    }
+                    state.copy(
+                        changelogHistoryState = state.changelogHistoryState.copy(
+                            isLoading = false,
+                            releases = fallback,
+                            error = if (fallback.isEmpty()) err.message else null
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    fun selectChangelogTag(tag: String) {
+        _uiState.update {
+            it.copy(changelogHistoryState = it.changelogHistoryState.copy(selectedTag = tag))
+        }
+    }
+
+    fun dismissChangelogSheet() {
+        _uiState.update {
+            it.copy(changelogHistoryState = it.changelogHistoryState.copy(showSheet = false))
         }
     }
 

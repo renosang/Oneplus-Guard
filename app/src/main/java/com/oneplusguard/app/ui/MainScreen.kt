@@ -77,6 +77,7 @@ import com.oneplusguard.app.ota.query.OtaUtils.resolvedOtaVersion
 import com.oneplusguard.app.ui.components.AppUpdateBottomSheet
 import com.oneplusguard.app.ui.components.AquamorphicFloatingNavBar
 import com.oneplusguard.app.ui.components.BackupScannerCard
+import com.oneplusguard.app.ui.components.ChangelogBottomSheet
 import com.oneplusguard.app.ui.components.ConfirmFlashBottomSheet
 import com.oneplusguard.app.ui.components.CustomizeTabContent
 import com.oneplusguard.app.ui.components.DeviceDashboardContent
@@ -698,7 +699,17 @@ fun MainScreen(viewModel: MainViewModel) {
             onToggleHaptic = { viewModel.setHapticEnabled(it) },
             onCheckAppUpdate = { viewModel.checkForAppUpdate(manual = true) },
             onOpenAppUpdateSheet = { viewModel.openAvailableAppUpdateSheet() },
+            onOpenChangelog = { viewModel.openChangelogSheet() },
             onDismiss = { showSettingsSheet = false }
+        )
+    }
+
+    if (state.changelogHistoryState.showSheet) {
+        ChangelogBottomSheet(
+            language = state.language,
+            state = state.changelogHistoryState,
+            onSelectTag = { viewModel.selectChangelogTag(it) },
+            onDismiss = { viewModel.dismissChangelogSheet() }
         )
     }
 

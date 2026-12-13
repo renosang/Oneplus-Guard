@@ -84,6 +84,17 @@ kotlin {
     }
 }
 
+// Sync root changelogs/*.md into APK assets/changelogs/ for offline in-app Changelog viewing.
+val syncChangelogsToAssets by tasks.registering(Sync::class) {
+    from(rootProject.file("changelogs")) {
+        include("*.md")
+        into("changelogs")
+    }
+    into(layout.buildDirectory.dir("generated/changelogAssets"))
+}
+
+android.sourceSets.getByName("main").assets.srcDir(syncChangelogsToAssets)
+
 // libxposed 102.0.0 & lyricon 0.1.70 declare minCompileSdk=36/37 in AAR metadata,
 // though all runtime hooks work on compileSdk=35 (API 35) with reflection for newer APIs.
 tasks.configureEach {

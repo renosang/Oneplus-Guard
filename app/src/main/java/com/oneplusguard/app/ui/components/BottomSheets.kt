@@ -9,6 +9,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +38,7 @@ import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.DeveloperBoard
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Folder
@@ -88,6 +90,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneplusguard.app.BuildConfig
 import com.oneplusguard.app.data.AppLanguage
+import com.oneplusguard.app.data.AppUpdater
 import com.oneplusguard.app.data.BackupPartitionItem
 import com.oneplusguard.app.data.CommonPartitions
 import com.oneplusguard.app.data.FlashJobItem
@@ -98,6 +101,7 @@ import com.oneplusguard.app.data.ThemeMode
 import com.oneplusguard.app.ui.i18n.AppI18n
 import com.oneplusguard.app.ui.theme.AquamorphicTheme
 import com.oneplusguard.app.viewmodel.AppUpdateState
+import com.oneplusguard.app.viewmodel.ChangelogHistoryState
 import com.oneplusguard.app.viewmodel.FlashLogState
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -116,6 +120,7 @@ fun SettingsBottomSheet(
     onToggleHaptic: (Boolean) -> Unit,
     onCheckAppUpdate: () -> Unit,
     onOpenAppUpdateSheet: () -> Unit,
+    onOpenChangelog: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val colors = AquamorphicTheme.colors
@@ -146,7 +151,7 @@ fun SettingsBottomSheet(
             )
 
             // Section 1: Appearance (OTA-Pulse style grouped card)
-            SettingsSectionLabel(if (isVi) "GIAO DIỆN & HIỂN THỊ" else "APPEARANCE")
+            SettingsSectionLabel(if (isVi) "GIAO DIá»†N & HIá»‚N THá»Š" else "APPEARANCE")
             Surface(
                 shape = RoundedCornerShape(22.dp),
                 color = colors.cardSurface,
@@ -210,8 +215,8 @@ fun SettingsBottomSheet(
                     // AMOLED Pure Black toggle
                     SettingsToggleRow(
                         icon = Icons.Rounded.DarkMode,
-                        title = if (isVi) "Chế độ AMOLED đen sâu" else "AMOLED Pure Black",
-                        subtitle = if (isVi) "Làm tối sâu các thẻ khi dùng giao diện Tối" else "Deeper black cards in Dark Mode",
+                        title = if (isVi) "Cháº¿ Ä‘á»™ AMOLED Ä‘en sÃ¢u" else "AMOLED Pure Black",
+                        subtitle = if (isVi) "LÃ m tá»‘i sÃ¢u cÃ¡c tháº» khi dÃ¹ng giao diá»‡n Tá»‘i" else "Deeper black cards in Dark Mode",
                         checked = amoledDark,
                         onCheckedChange = onToggleAmoledDark
                     )
@@ -284,7 +289,7 @@ fun SettingsBottomSheet(
             }
 
             // Section 2: OTA & Safety (OTA-Pulse style switches)
-            SettingsSectionLabel(if (isVi) "OTA & AN TOÀN" else "OTA & SAFETY")
+            SettingsSectionLabel(if (isVi) "OTA & AN TOÃ€N" else "OTA & SAFETY")
             Surface(
                 shape = RoundedCornerShape(22.dp),
                 color = colors.cardSurface,
@@ -297,8 +302,8 @@ fun SettingsBottomSheet(
                 ) {
                     SettingsToggleRow(
                         icon = Icons.Rounded.Security,
-                        title = if (isVi) "Tự động kiểm tra ARB" else "Auto ARB Detection",
-                        subtitle = if (isVi) "Tự đọc xbl_config qua HTTP Range để kiểm tra Anti-Rollback"
+                        title = if (isVi) "Tá»± Ä‘á»™ng kiá»ƒm tra ARB" else "Auto ARB Detection",
+                        subtitle = if (isVi) "Tá»± Ä‘á»c xbl_config qua HTTP Range Ä‘á»ƒ kiá»ƒm tra Anti-Rollback"
                         else "Inspect xbl_config via HTTP Range for Anti-Rollback status",
                         checked = autoArbDetection,
                         onCheckedChange = onToggleAutoArb
@@ -308,8 +313,8 @@ fun SettingsBottomSheet(
 
                     SettingsToggleRow(
                         icon = Icons.Rounded.Vibration,
-                        title = if (isVi) "Phản hồi rung (Haptic)" else "Haptic Feedback",
-                        subtitle = if (isVi) "Rung nhẹ khi chuyển tab và bấm thao tác"
+                        title = if (isVi) "Pháº£n há»“i rung (Haptic)" else "Haptic Feedback",
+                        subtitle = if (isVi) "Rung nháº¹ khi chuyá»ƒn tab vÃ  báº¥m thao tÃ¡c"
                         else "Subtle tactile tick when navigating tabs",
                         checked = hapticEnabled,
                         onCheckedChange = onToggleHaptic
@@ -318,7 +323,7 @@ fun SettingsBottomSheet(
             }
 
             // Section 3: Storage Paths & Version
-            SettingsSectionLabel(if (isVi) "LƯU TRỮ & THÔNG TIN" else "STORAGE & ABOUT")
+            SettingsSectionLabel(if (isVi) "LÆ¯U TRá»® & THÃ”NG TIN" else "STORAGE & ABOUT")
             Surface(
                 shape = RoundedCornerShape(22.dp),
                 color = colors.cardSurface,
@@ -330,8 +335,8 @@ fun SettingsBottomSheet(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     StoragePathRow("Firmware OTA", "/sdcard/OnePlus Guard/Firmware/")
-                    StoragePathRow(if (isVi) "Bản sao lưu" else "Backups", "/sdcard/OnePlus Guard/Backup/")
-                    StoragePathRow(if (isVi) "Trích xuất" else "Extracted", "/sdcard/OnePlus Guard/Extracted/")
+                    StoragePathRow(if (isVi) "Báº£n sao lÆ°u" else "Backups", "/sdcard/OnePlus Guard/Backup/")
+                    StoragePathRow(if (isVi) "TrÃ­ch xuáº¥t" else "Extracted", "/sdcard/OnePlus Guard/Extracted/")
                     HorizontalDivider(color = colors.cardBorder, thickness = 1.dp)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -380,16 +385,16 @@ fun SettingsBottomSheet(
                             )
                             Column {
                                 Text(
-                                    text = if (isVi) "Cập nhật ứng dụng" else "App Update",
+                                    text = if (isVi) "Cáº­p nháº­t á»©ng dá»¥ng" else "App Update",
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = colors.textPrimary
                                 )
                                 Text(
                                     text = when {
-                                        appUpdateState.isChecking -> if (isVi) "Đang kiểm tra GitHub Releases..." else "Checking GitHub Releases..."
-                                        availableRel != null -> if (isVi) "Có bản mới ${availableRel.tagName} — chạm để cập nhật" else "New version ${availableRel.tagName} available"
-                                        else -> if (isVi) "Kiểm tra bản phát hành mới nhất" else "Check GitHub Releases for updates"
+                                        appUpdateState.isChecking -> if (isVi) "Äang kiá»ƒm tra GitHub Releases..." else "Checking GitHub Releases..."
+                                        availableRel != null -> if (isVi) "CÃ³ báº£n má»›i ${availableRel.tagName} â€” cháº¡m Ä‘á»ƒ cáº­p nháº­t" else "New version ${availableRel.tagName} available"
+                                        else -> if (isVi) "Kiá»ƒm tra báº£n phÃ¡t hÃ nh má»›i nháº¥t" else "Check GitHub Releases for updates"
                                     },
                                     fontSize = 11.sp,
                                     color = if (availableRel != null) colors.primary else colors.textSecondary
@@ -412,7 +417,7 @@ fun SettingsBottomSheet(
                                     text = if (availableRel != null) {
                                         availableRel.tagName
                                     } else {
-                                        if (isVi) "Kiểm tra" else "Check"
+                                        if (isVi) "Kiá»ƒm tra" else "Check"
                                     },
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
@@ -422,6 +427,66 @@ fun SettingsBottomSheet(
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                 )
                             }
+                        }
+                    }
+
+                    HorizontalDivider(color = colors.cardBorder, thickness = 1.dp)
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable {
+                                onDismiss()
+                                onOpenChangelog()
+                            }
+                            .padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Description,
+                                contentDescription = null,
+                                tint = colors.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Column {
+                                Text(
+                                    text = if (isVi) "Nháº­t kÃ½ thay Ä‘á»•i" else "Changelog",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colors.textPrimary
+                                )
+                                Text(
+                                    text = if (isVi) {
+                                        "Xem thay Ä‘á»•i cá»§a v${BuildConfig.VERSION_NAME} & cÃ¡c báº£n trÆ°á»›c"
+                                    } else {
+                                        "View notes for v${BuildConfig.VERSION_NAME} & past releases"
+                                    },
+                                    fontSize = 11.sp,
+                                    color = colors.textSecondary
+                                )
+                            }
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = colors.primaryContainer
+                        ) {
+                            Text(
+                                text = if (isVi) "Xem" else "View",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.primary,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
                         }
                     }
                 }
@@ -1157,7 +1222,7 @@ fun FlashLogBottomSheet(
 
             if (showDiagnosis) {
                 val diagnosis = state.errorDiagnosis!!
-                val isVi = strings.close == "Đóng"
+                val isVi = strings.close == "ÄÃ³ng"
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = colors.danger.copy(alpha = 0.10f),
@@ -1173,14 +1238,14 @@ fun FlashLogBottomSheet(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = (if (isVi) "Nguyên nhân: " else "Cause: ") + diagnosis.cause,
+                            text = (if (isVi) "NguyÃªn nhÃ¢n: " else "Cause: ") + diagnosis.cause,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = colors.danger,
                             lineHeight = 17.sp
                         )
                         Text(
-                            text = (if (isVi) "Đề xuất xử lý:\n" else "Suggested fix:\n") + diagnosis.suggestion,
+                            text = (if (isVi) "Äá» xuáº¥t xá»­ lÃ½:\n" else "Suggested fix:\n") + diagnosis.suggestion,
                             fontSize = 12.sp,
                             color = colors.textPrimary,
                             lineHeight = 17.sp
@@ -1397,19 +1462,19 @@ fun AppUpdateBottomSheet(
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (isVi) "Có bản cập nhật mới" else "Update Available",
+                        text = if (isVi) "CÃ³ báº£n cáº­p nháº­t má»›i" else "Update Available",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = colors.textPrimary
                     )
                     Text(
                         text = buildString {
-                            append("v${BuildConfig.VERSION_NAME} → ${release.tagName}")
+                            append("v${BuildConfig.VERSION_NAME} â†’ ${release.tagName}")
                             if (release.apkSizeBytes > 0L) {
-                                append(" · ${RootUtils.formatBytes(release.apkSizeBytes)}")
+                                append(" Â· ${RootUtils.formatBytes(release.apkSizeBytes)}")
                             }
                             if (release.publishedAt.isNotBlank()) {
-                                append(" · ${release.publishedAt}")
+                                append(" Â· ${release.publishedAt}")
                             }
                         },
                         fontSize = 12.sp,
@@ -1427,7 +1492,7 @@ fun AppUpdateBottomSheet(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 val rawChangelog = release.changelog.ifBlank {
-                    if (isVi) "Phiên bản mới với các cải tiến và bản sửa lỗi."
+                    if (isVi) "PhiÃªn báº£n má»›i vá»›i cÃ¡c cáº£i tiáº¿n vÃ  báº£n sá»­a lá»—i."
                     else "New release with improvements and bug fixes."
                 }
                 val startsWithHeading = rawChangelog.trimStart().startsWith("# ")
@@ -1471,7 +1536,7 @@ fun AppUpdateBottomSheet(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = if (isVi) "Đang tải ${release.apkFileName}..." else "Downloading ${release.apkFileName}...",
+                            text = if (isVi) "Äang táº£i ${release.apkFileName}..." else "Downloading ${release.apkFileName}...",
                             fontSize = 11.sp,
                             color = colors.textSecondary,
                             maxLines = 1,
@@ -1519,7 +1584,7 @@ fun AppUpdateBottomSheet(
                         .height(50.dp)
                 ) {
                     Text(
-                        text = if (isVi) "Bỏ qua" else "Skip",
+                        text = if (isVi) "Bá» qua" else "Skip",
                         color = colors.textPrimary,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -1549,15 +1614,258 @@ fun AppUpdateBottomSheet(
                 ) {
                     Text(
                         text = when {
-                            state.isDownloading -> if (isVi) "Đang tải..." else "Downloading..."
-                            isDownloaded -> if (isVi) "Cài đặt ngay" else "Install Now"
-                            hasApk -> if (isVi) "Tải & Cài đặt" else "Download & Install"
-                            else -> if (isVi) "Mở trên GitHub" else "Open on GitHub"
+                            state.isDownloading -> if (isVi) "Äang táº£i..." else "Downloading..."
+                            isDownloaded -> if (isVi) "CÃ i Ä‘áº·t ngay" else "Install Now"
+                            hasApk -> if (isVi) "Táº£i & CÃ i Ä‘áº·t" else "Download & Install"
+                            else -> if (isVi) "Má»Ÿ trÃªn GitHub" else "Open on GitHub"
                         },
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ChangelogBottomSheet(
+    language: AppLanguage,
+    state: ChangelogHistoryState,
+    onSelectTag: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = AquamorphicTheme.colors
+    val context = LocalContext.current
+    val isVi = language == AppLanguage.VI
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val installedTag = remember { AppUpdater.normalizeTag(BuildConfig.VERSION_NAME) }
+    val selected = state.selectedRelease
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = colors.cardSurface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Header
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(colors.primaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Description,
+                        contentDescription = null,
+                        tint = colors.primary,
+                        modifier = Modifier.size(21.dp)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (isVi) "Nháº­t kÃ½ thay Ä‘á»•i" else "Changelog",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.textPrimary
+                    )
+                    Text(
+                        text = buildString {
+                            append(if (isVi) "Äang cÃ i: $installedTag" else "Installed: $installedTag")
+                            if (selected != null && selected.publishedAt.isNotBlank()) {
+                                append(" Â· ${selected.publishedAt}")
+                            }
+                        },
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.Monospace,
+                        color = colors.primary
+                    )
+                }
+                if (state.isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = colors.primary
+                    )
+                }
+            }
+
+            // Version switcher chips
+            if (state.releases.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    state.releases.forEach { rel ->
+                        val normTag = AppUpdater.normalizeTag(rel.tagName)
+                        val isSelected = selected != null &&
+                            AppUpdater.normalizeTag(selected.tagName) == normTag
+                        val isInstalled = normTag == installedTag
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = if (isSelected) colors.primary else colors.secondarySurface,
+                            border = if (isSelected) null else BorderStroke(1.dp, colors.cardBorder),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .clickable { onSelectTag(rel.tagName) }
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                if (isInstalled) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(if (isSelected) Color.White else colors.success)
+                                    )
+                                }
+                                Text(
+                                    text = rel.tagName,
+                                    fontSize = 12.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isSelected) Color.White else colors.textPrimary,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Markdown changelog body
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = colors.secondarySurface,
+                border = BorderStroke(1.dp, colors.cardBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                val bodyScroll = rememberScrollState()
+                LaunchedEffect(selected?.tagName) {
+                    bodyScroll.scrollTo(0)
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 140.dp, max = 420.dp)
+                        .verticalScroll(bodyScroll)
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    when {
+                        selected != null -> {
+                            val raw = selected.changelog.ifBlank {
+                                if (isVi) "ChÆ°a cÃ³ ghi chÃº thay Ä‘á»•i cho phiÃªn báº£n nÃ y."
+                                else "No release notes available for this version."
+                            }
+                            if (!raw.trimStart().startsWith("# ") && selected.title.isNotBlank()) {
+                                Text(
+                                    text = selected.title,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.textPrimary
+                                )
+                            }
+                            MarkdownContent(
+                                markdown = raw,
+                                language = language
+                            )
+                        }
+
+                        state.isLoading -> {
+                            Text(
+                                text = if (isVi) "Äang táº£i nháº­t kÃ½ thay Ä‘á»•i tá»« GitHub..." else "Loading changelog from GitHub...",
+                                fontSize = 12.5.sp,
+                                color = colors.textSecondary
+                            )
+                        }
+
+                        !state.error.isNullOrBlank() -> {
+                            Text(
+                                text = state.error,
+                                fontSize = 12.5.sp,
+                                color = colors.danger
+                            )
+                        }
+
+                        else -> {
+                            Text(
+                                text = if (isVi) "ChÆ°a cÃ³ dá»¯ liá»‡u nháº­t kÃ½ thay Ä‘á»•i." else "No changelog data available.",
+                                fontSize = 12.5.sp,
+                                color = colors.textSecondary
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Footer buttons
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                val releaseUrl = selected?.htmlUrl?.takeIf { it.isNotBlank() }
+                    ?: "https://github.com/renosang/Oneplus-Guard/releases"
+                OutlinedButton(
+                    onClick = {
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(releaseUrl)))
+                        }
+                    },
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(1.dp, colors.cardBorder),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                ) {
+                    Text(
+                        text = "GitHub",
+                        color = colors.textPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+
+                Button(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.primary,
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier
+                        .weight(1.2f)
+                        .height(48.dp)
+                ) {
+                    Text(
+                        text = if (isVi) "ÄÃ³ng" else "Close",
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
