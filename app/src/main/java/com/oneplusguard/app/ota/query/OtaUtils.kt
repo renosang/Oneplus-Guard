@@ -33,7 +33,7 @@ object OtaUtils {
      * H: Android 15 (ColorOS 15)
      * J: Android 16 (ColorOS 16)
      */
-    val GENERATION_LETTERS = listOf("A", "C", "F", "H", "J")
+    val GENERATION_LETTERS = listOf("A", "C", "F", "H", "J", "K", "L")
 
     private val SUFFIXES_TO_STRIP = listOf(
         "EEA", "IN", "RU", "TR", "CN", "EU", "TW", "MEA", "SA",
@@ -53,7 +53,8 @@ object OtaUtils {
         'H' to 50,
         'I' to 55,
         'J' to 60,
-        'K' to 70
+        'K' to 70,
+        'L' to 80
     )
 
     private val NV_SUFFIX_REGEX = Regex("NV[0-9A-Z]{2}$", RegexOption.IGNORE_CASE)

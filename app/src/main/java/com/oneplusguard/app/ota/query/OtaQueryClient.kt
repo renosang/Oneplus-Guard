@@ -65,16 +65,29 @@ object OtaQueryClient {
         val apiModel = config.productName.trim().ifBlank { model }
         val region = config.region.trim().uppercase().ifBlank { "GLO" }
         val nvId = config.nvId.trim()
-        val reqMode = config.reqMode.trim().ifBlank { "taste" }
+        val reqMode = if (config.isBeta) "taste" else config.reqMode.trim().ifBlank { "taste" }
         val ruiVersion = DeviceUtils.getRuiVersion(fallback = 7)
 
         val searchServers = OtaUtils.getServerSearchOrder(region, nvId)
         val letters = OtaUtils.prioritizeLetters(config.versionLetter.trim().ifBlank { "A" })
 
+        // When querying Beta for the current device, also query with its live ro.build.version.ota
+        // so devices enrolled in an official Beta program can receive their next Beta build directly.
+        val liveOtaVersion = if (config.isBeta) {
+            val currentModel = DeviceUtils.getSystemProperty("ro.product.model")
+            val sameDevice = currentModel.isNotBlank() &&
+                OtaUtils.getBaseOtaModel(currentModel).equals(OtaUtils.getBaseOtaModel(model), ignoreCase = true)
+            if (sameDevice) DeviceUtils.getSystemProperty("ro.build.version.ota").trim() else ""
+        } else ""
+
         data class ServerResult(val letter: String, val ota: OtaUpdate)
 
-        val results: List<ServerResult> = coroutineScope {
-            letters.flatMap { letter ->
+        val (serverResults, communityBetaResults) = coroutineScope {
+            val communityDeferred = if (config.isBeta) {
+                async { BetaFeedClient.fetchBetaUpdates(model = model, region = region) }
+            } else null
+
+            val letterJobs = letters.flatMap { letter ->
                 val otaString = OtaUtils.constructOtaString(model, nvId, letter)
                 searchServers.map { serverCode ->
                     async {
@@ -92,19 +105,40 @@ object OtaQueryClient {
                         }.getOrNull()
                     }
                 }
-            }.mapNotNull { it.await() }
+            }
+
+            val liveJobs = if (liveOtaVersion.isNotBlank()) {
+                searchServers.map { serverCode ->
+                    async {
+                        runCatching {
+                            val ota = fetchSingle(
+                                productName = apiModel,
+                                firmwareVersion = liveOtaVersion,
+                                serverCode = serverCode,
+                                ruiVersion = ruiVersion,
+                                nvId = nvId.takeIf { it.isNotBlank() },
+                                reqMode = "taste",
+                                isBeta = true
+                            )
+                            ServerResult("LIVE", ota)
+                        }.getOrNull()
+                    }
+                }
+            } else emptyList()
+
+            val collectedServer = (letterJobs + liveJobs).mapNotNull { it.await() }
+            val collectedCommunity = communityDeferred?.await().orEmpty()
+            collectedServer to collectedCommunity
         }
 
-        if (results.isEmpty()) {
-            Result.success(emptyList())
-        } else {
-            val bestPerLetter = results
-                .groupBy { it.letter }
-                .map { (_, list) -> list.maxWith(compareBy { it.ota.resolvedOtaVersion() }) }
-                .sortedByDescending { it.letter }
-                .map { it.ota }
-            Result.success(bestPerLetter)
-        }
+        val bestFromServer = serverResults
+            .groupBy { it.letter }
+            .map { (_, list) -> list.maxWith(compareBy { it.ota.resolvedOtaVersion() }) }
+            .sortedByDescending { it.letter }
+            .map { it.ota }
+
+        val merged = mergeAndDeduplicate(communityBetaResults + bestFromServer)
+        Result.success(merged)
     }
 
     private suspend fun fetchSingle(
@@ -195,8 +229,23 @@ object OtaQueryClient {
             versionTypeId = comp.versionTypeId,
             versionTypeH5 = comp.versionTypeH5,
             androidApiLevel = comp.androidApiLevel,
-            changelogText = comp.changelogText
+            changelogText = comp.changelogText,
+            sourceTag = if (isBeta) "OPPO Beta / RC" else "OPPO Official"
         )
+    }
+
+    internal fun mergeAndDeduplicate(updates: List<OtaUpdate>): List<OtaUpdate> {
+        val seenKeys = LinkedHashSet<String>()
+        val result = mutableListOf<OtaUpdate>()
+        for (ota in updates) {
+            val verKey = ota.resolvedOtaVersion().trim().uppercase()
+            val urlKey = ota.downloadUrl.trim()
+            val key = verKey.ifBlank { urlKey }
+            if (key.isNotBlank() && seenKeys.add(key)) {
+                result.add(ota)
+            }
+        }
+        return result
     }
 }
 

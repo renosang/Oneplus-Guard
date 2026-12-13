@@ -54,6 +54,7 @@ data class OtaUpdate(
     val opexContent: String? = null,
     val opexTitle: String? = null,
     val oplusUpdateEngineVerifyDisable: String? = null,
-    val changelogText: String? = null
+    val changelogText: String? = null,
+    val sourceTag: String? = null
 )
 

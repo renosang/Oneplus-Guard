@@ -1,6 +1,12 @@
 package com.oneplusguard.app
 
+import com.oneplusguard.app.data.LogLevel
+import com.oneplusguard.app.data.LogLine
 import com.oneplusguard.app.data.RootUtils
+import com.oneplusguard.app.ota.query.BetaFeedClient
+import com.oneplusguard.app.ota.query.OtaQueryClient
+import com.oneplusguard.app.ota.query.OtaUpdate
+import com.oneplusguard.app.ota.query.OtaUtils
 import com.oneplusguard.app.data.VabState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -93,6 +99,67 @@ class RootUtilsTest {
     fun `chipset resolver maps Qualcomm SM8650 to Snapdragon 8 Gen 3`() {
         assertEquals("Snapdragon 8 Gen 3", RootUtils.resolveChipsetName("SM8650", "pineapple"))
         assertEquals("Snapdragon 8 Elite", RootUtils.resolveChipsetName("SM8750", "sun"))
+    }
+
+    @Test
+    fun `diagnoseFlashError detects EPERM Operation not permitted`() {
+        val logs = listOf(
+            LogLine("07:44:45", "dd: /dev/block/by-name/init_boot_a: write error: Operation not permitted", LogLevel.ERROR)
+        )
+        val vi = RootUtils.diagnoseFlashError(logs, isVi = true)
+        val en = RootUtils.diagnoseFlashError(logs, isVi = false)
+        assertTrue(vi.title.contains("EPERM"))
+        assertTrue(vi.suggestion.contains("KernelSU"))
+        assertTrue(en.title.contains("EPERM"))
+    }
+
+    @Test
+    fun `diagnoseFlashError detects sparse image and sha256 mismatch`() {
+        val sparseLogs = listOf(
+            LogLine("07:44:45", "LỖI AN TOÀN: Phát hiện Android Sparse Image (0x3AFF26ED).", LogLevel.ERROR)
+        )
+        val shaLogs = listOf(
+            LogLine("07:44:45", "LỖI XÁC MINH: SHA-256 không khớp!", LogLevel.ERROR)
+        )
+        assertTrue(RootUtils.diagnoseFlashError(sparseLogs, isVi = true).title.contains("Sparse"))
+        assertTrue(RootUtils.diagnoseFlashError(shaLogs, isVi = true).title.contains("SHA-256"))
+    }
+
+    @Test
+    fun `OtaUtils includes K and L generation letters for Android 17`() {
+        assertTrue("K" in OtaUtils.GENERATION_LETTERS)
+        assertTrue("L" in OtaUtils.GENERATION_LETTERS)
+    }
+
+    @Test
+    fun `BetaFeedClient matches model and region and deduplicates updates`() {
+        assertTrue(BetaFeedClient.matchesModelAndRegion("CPH2573", "IN", "CPH2573IN", "IN"))
+        assertTrue(BetaFeedClient.matchesModelAndRegion("CPH2581", "ALL", "CPH2581EEA", "EU"))
+        assertFalse(BetaFeedClient.matchesModelAndRegion("PJD110", "CN", "CPH2573IN", "IN"))
+        assertFalse(BetaFeedClient.matchesModelAndRegion("CPH2581", "EU", "CPH2581", "GLO"))
+
+        val betaUpdate = OtaUpdate(
+            componentId = "community_beta",
+            componentName = "my_manifest",
+            componentVersion = "CPH2573_11.K.10_1010_202612011200",
+            size = "7800000000",
+            manualUrl = "https://example.com/op12_in_beta.zip",
+            url = "https://example.com/op12_in_beta.zip",
+            md5 = "abc123",
+            versionName = "CPH2573_17.0.0.200(EX01)",
+            realAndroidVersion = "17",
+            realOsVersion = "ColorOS 17.0",
+            securityPatch = "2026-12-01",
+            panelUrl = null,
+            fileName = "CPH2573_11.K.10_1010_202612011200.zip",
+            downloadUrl = "https://example.com/op12_in_beta.zip",
+            realOtaVersion = "CPH2573_11.K.10_1010_202612011200",
+            status = "Open Beta",
+            sourceTag = "Community Beta"
+        )
+        val deduped = OtaQueryClient.mergeAndDeduplicate(listOf(betaUpdate, betaUpdate.copy(sourceTag = "OPPO Beta / RC")))
+        assertEquals(1, deduped.size)
+        assertEquals("Community Beta", deduped.first().sourceTag)
     }
 }
 

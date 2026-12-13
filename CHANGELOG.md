@@ -4,6 +4,22 @@ All notable changes to **OnePlus Guard** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-13
+
+### Added
+- **Multi-Source Beta OTA Discovery (`Cập nhật` → `Beta`):**
+  - **Direct OPPO Beta / RC Query:** Queries OPPO `taste` / `gray=1` endpoints and includes a live-device query using `ro.build.version.ota` for enrolled Beta devices, plus expanded `OtaUtils.GENERATION_LETTERS` (`K`, `L`) for Android 17 / ColorOS 17.
+  - **Root System OTA Database Scanner (`SystemOtaDbReader`):** 1-tap **"Scan System OTA (`ota.db`)"** button in the Beta channel reads cached Beta packages directly from `/data/data/com.oplus.ota/databases/ota.db` via `libsu` (copied safely to `cacheDir` read-only and cleaned up automatically).
+  - **Community Beta Feed (`BetaFeedClient` + `beta-feed.json`):** Queries `beta-feed.json` hosted on GitHub in parallel with OPPO servers, filters by base model & region, deduplicates results, and shows source badges (`Community Beta`, `System ota.db`, `OPPO Beta / RC`) on OTA result cards.
+- **Automatic Block Device Read-Only Unlock before Flashing (`RootUtils`):**
+  - Checks `blockdev --getro`, resolves symlinks (`readlink -f`), runs `blockdev --setrw`, and clears sysfs `force_ro` when writable to mitigate `Operation not permitted` (`EPERM`) write errors on ColorOS 15–17 Virtual A/B inactive-slot partitions.
+- **Friendly Flash Error Diagnosis & Suggested Fixes (`FlashLogBottomSheet`):**
+  - Automatically analyzes failed flash/backup logs (`EPERM`, `Read-only`, `Permission denied`, `Android Sparse Image`, `SHA-256 mismatch`, partition overflow, `I/O error`) and displays a clear bilingual **Cause & Suggested Fix** card right inside the log sheet.
+
+### Fixed
+- **Flash Log Sheet Flickering (`BottomSheets.kt`):** Stabilized `rememberModalBottomSheetState` with `rememberUpdatedState` + `remember` so `SheetState` is no longer recreated on every log line; kept `dragHandle` and header heights fixed, added stable `itemsIndexed` keys, and switched to flicker-free `scrollToItem`.
+- **Immediate Abort on Flash Failure (`MainViewModel.kt`):** Replaced `forEachIndexed` + `return@forEachIndexed` (which acted like `continue`) with a `for` loop + `break` so flashing stops immediately when any partition fails.
+
 ## [1.0.0] - 2026-12-03
 
 ### Added

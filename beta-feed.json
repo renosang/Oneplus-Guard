@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-13",
+  "note": "Community-maintained Open Beta / Closed Beta / RC OTA feed for OnePlus Guard. Add verified full OTA packages under 'builds' so users can discover Beta builds without IMEI whitelisting.",
+  "builds": []
+}

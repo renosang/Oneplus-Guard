@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -68,9 +69,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -980,16 +983,19 @@ fun FlashLogBottomSheet(
     val listState = rememberLazyListState()
     var confirmReboot by remember { mutableStateOf(false) }
 
+    val latestIsRunning by rememberUpdatedState(state.isRunning)
     val sheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = true,
-        confirmValueChange = { targetValue ->
-            if (state.isRunning && targetValue == SheetValue.Hidden) false else true
+        confirmValueChange = remember {
+            { targetValue ->
+                !(latestIsRunning && targetValue == SheetValue.Hidden)
+            }
         }
     )
 
     LaunchedEffect(state.logs.size) {
         if (state.logs.isNotEmpty()) {
-            listState.animateScrollToItem(state.logs.lastIndex)
+            listState.scrollToItem(state.logs.lastIndex)
         }
     }
 
@@ -998,25 +1004,25 @@ fun FlashLogBottomSheet(
         sheetState = sheetState,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = colors.cardSurface,
-        dragHandle = if (state.isRunning) null else {
-            {
-                Box(
-                    modifier = Modifier
-                        .padding(vertical = 12.dp)
-                        .width(36.dp)
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(colors.cardBorder)
-                )
-            }
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(vertical = 12.dp)
+                    .width(36.dp)
+                    .height(4.dp)
+                    .alpha(if (state.isRunning) 0f else 1f)
+                    .clip(RoundedCornerShape(50))
+                    .background(colors.cardBorder)
+            )
         }
     ) {
+        val showDiagnosis = !state.isRunning && !state.isSuccess && state.errorDiagnosis != null
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
-                .padding(top = if (state.isRunning) 18.dp else 0.dp, bottom = 24.dp),
+                .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
@@ -1036,12 +1042,16 @@ fun FlashLogBottomSheet(
                         text = state.title,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
-                        color = colors.textPrimary
+                        color = colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = state.stepLabel,
                         fontSize = 12.sp,
-                        color = colors.textSecondary
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -1061,10 +1071,44 @@ fun FlashLogBottomSheet(
                 strokeCap = StrokeCap.Round
             )
 
+            if (showDiagnosis) {
+                val diagnosis = state.errorDiagnosis!!
+                val isVi = strings.close == "Đóng"
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = colors.danger.copy(alpha = 0.10f),
+                    border = BorderStroke(1.dp, colors.danger.copy(alpha = 0.25f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 170.dp)
+                            .verticalScroll(rememberScrollState())
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = (if (isVi) "Nguyên nhân: " else "Cause: ") + diagnosis.cause,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.danger,
+                            lineHeight = 17.sp
+                        )
+                        Text(
+                            text = (if (isVi) "Đề xuất xử lý:\n" else "Suggested fix:\n") + diagnosis.suggestion,
+                            fontSize = 12.sp,
+                            color = colors.textPrimary,
+                            lineHeight = 17.sp
+                        )
+                    }
+                }
+            }
+
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(290.dp)
+                    .height(if (showDiagnosis) 210.dp else 290.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(colors.terminalBg)
             ) {
@@ -1075,7 +1119,10 @@ fun FlashLogBottomSheet(
                         .padding(start = 12.dp, end = 44.dp, top = 12.dp, bottom = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    items(state.logs) { line ->
+                    itemsIndexed(
+                        items = state.logs,
+                        key = { index, _ -> index }
+                    ) { _, line ->
                         val lineColor = when (line.level) {
                             LogLevel.INFO -> Color(0xFFE5E7EB)
                             LogLevel.SUCCESS -> Color(0xFF34D399)

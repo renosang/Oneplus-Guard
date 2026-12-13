@@ -14,8 +14,8 @@
 </p>
 
 <p>
-  <a href="https://github.com/renosang/Oneplus-Guard/releases/tag/v1.0.0">
-    <img src="https://img.shields.io/badge/Phi%C3%AAn%20b%E1%BA%A3n-v1.0.0-0066FF?style=flat-square&logo=github" alt="Phiên bản v1.0.0" />
+  <a href="https://github.com/renosang/Oneplus-Guard/releases/tag/v1.1.0">
+    <img src="https://img.shields.io/badge/Phi%C3%AAn%20b%E1%BA%A3n-v1.1.0-0066FF?style=flat-square&logo=github" alt="Phiên bản v1.1.0" />
   </a>
   <img src="https://img.shields.io/badge/Android-12%2B%20(API%2031%2B)-34C759?style=flat-square&logo=android&logoColor=white" alt="Android 12+" />
   <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin Jetpack Compose" />
@@ -26,7 +26,7 @@
 [Quy trình Sau OTA](#-quy-trình-chuẩn-sau-khi-cập-nhật-ota) •
 [Kiến trúc an toàn](#-kiến-trúc-an-toàn--kiểm-chứng) •
 [Thư mục lưu trữ](#-cấu-trúc-thư-mục-lưu-trữ) •
-[Tải v1.0.0](https://github.com/renosang/Oneplus-Guard/releases/tag/v1.0.0)
+[Tải v1.1.0](https://github.com/renosang/Oneplus-Guard/releases/tag/v1.1.0)
 
 </div>
 
@@ -147,3 +147,4 @@ Mọi thao tác ghi phân vùng cấp thấp (`dd`) đều trải qua các lớp
 - Giao thức truy vấn OTA, bộ trích xuất `payload.bin` qua HTTP Range, bộ phân tích ARB `xbl_config`, trình đọc changelog, danh mục thiết bị `oneplus.json` và chuyển động thanh điều hướng viên thuốc nổi được tham khảo và tùy biến từ [OTA-Pulse](https://github.com/RemuruSama/OTA-Pulse) (Giấy phép Apache-2.0).
 - Tầng thực thi lệnh Root sử dụng [topjohnwu/libsu](https://github.com/topjohnwu/libsu).
 - Nhật ký thay đổi các phiên bản: [CHANGELOG.md](CHANGELOG.md).
+

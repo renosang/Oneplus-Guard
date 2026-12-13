@@ -382,6 +382,7 @@ fun MainScreen(viewModel: MainViewModel) {
 
                             UpdateAndExtractTabContent(
                                 language = state.language,
+                                isRooted = state.deviceInfo.isRooted,
                                 queryConfig = state.otaQueryConfig,
                                 availableRegions = availableRegions,
                                 isCheckingOta = state.isCheckingOta,
@@ -394,6 +395,7 @@ fun MainScreen(viewModel: MainViewModel) {
                                 onUpdateConfig = { viewModel.updateOtaConfig(it) },
                                 onResetConfig = { viewModel.resetOtaConfig() },
                                 onCheckOta = { viewModel.checkForOtaUpdates() },
+                                onScanSystemOtaDb = { viewModel.readSystemOtaDb() },
                                 onSelectOtaDetails = { ota -> selectedOtaUrlForDetails = ota.downloadUrl },
                                 onScanPayloadFromUrl = { url, label ->
                                     viewModel.scanPayloadPartitions(url, label)

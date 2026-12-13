@@ -338,6 +338,30 @@ object RootUtils {
             LogLevel.INFO
         )
 
+        // Step 1.5: Ensure target block device is writable (ColorOS 15-17 Virtual A/B often sets inactive slot RO=1)
+        val realTarget = runSingleLine("readlink -f $quotedTarget 2>/dev/null").ifBlank { targetDevice }
+        val roBefore = runSingleLine("blockdev --getro $quotedTarget 2>/dev/null")
+        if (roBefore == "1" || roBefore.isBlank()) {
+            onLog("Phân vùng $targetLabel đang ở trạng thái chỉ đọc (RO=${roBefore.ifBlank { "?" }}) — đang mở khóa ghi...", LogLevel.WARNING)
+            Shell.cmd("blockdev --setrw $quotedTarget 2>/dev/null || true").exec()
+            if (realTarget != targetDevice) {
+                val quotedReal = shellQuote(realTarget)
+                Shell.cmd("blockdev --setrw $quotedReal 2>/dev/null || true").exec()
+            }
+            val devNode = realTarget.substringAfterLast('/')
+            if (Regex("^[a-zA-Z0-9_]+$").matches(devNode)) {
+                Shell.cmd(
+                    "if [ -w /sys/class/block/$devNode/force_ro ]; then echo 0 > /sys/class/block/$devNode/force_ro 2>/dev/null || true; fi"
+                ).exec()
+            }
+            val roAfter = runSingleLine("blockdev --getro $quotedTarget 2>/dev/null")
+            if (roAfter == "0") {
+                onLog("✓ Đã mở khóa quyền ghi block device (RO=0)", LogLevel.INFO)
+            } else {
+                onLog("⚠ Cảnh báo: blockdev --getro vẫn trả về '${roAfter.ifBlank { "?" }}' — kernel/update_engine có thể đang khóa phân vùng.", LogLevel.WARNING)
+            }
+        }
+
         // Step 2: Execute dd with 4096 block size and conv=fsync
         onStepProgress(0.35f, "Đang ghi dd vào $targetLabel...")
         onLog("$ dd if=${srcFile.name} of=$targetDevice bs=4096 conv=fsync", LogLevel.INFO)
@@ -675,5 +699,152 @@ object RootUtils {
         val mb = kb / 1024.0
         return String.format("%.2f MB", mb)
     }
+
+    /**
+     * Analyzes flash/backup log lines when an operation fails and returns a
+     * concise, user-friendly explanation of the root cause and suggested fix.
+     */
+    fun diagnoseFlashError(logs: List<LogLine>, isVi: Boolean): FlashErrorDiagnosis {
+        val combined = logs.joinToString("\n") { it.message }
+        val lower = combined.lowercase()
+
+        return when {
+            lower.contains("operation not permitted") -> FlashErrorDiagnosis(
+                title = if (isVi) "Phân vùng đang bị khóa ghi (EPERM)" else "Partition Write-Protected (EPERM)",
+                cause = if (isVi) {
+                    "Kernel hoặc tiến trình cập nhật OTA (update_engine) đang khóa phân vùng đích ở chế độ chỉ đọc hoặc chặn ghi trực tiếp."
+                } else {
+                    "The kernel or OTA update_engine is locking the target partition read-only or blocking direct block writes."
+                },
+                suggestion = if (isVi) {
+                    "1. Chờ tiến trình cài đặt OTA hoàn tất 100% (hiện nút Khởi động lại) rồi thử lại.\n" +
+                        "2. Mở KernelSU/Magisk → kiểm tra đã cấp Root đầy đủ và tắt \"Umount modules\" cho OnePlus Guard.\n" +
+                        "3. Nếu kernel vẫn chặn ghi khe chờ, hãy flash qua Fastboot hoặc TWRP."
+                } else {
+                    "1. Ensure the system OTA installation is 100% finished before flashing.\n" +
+                        "2. In KernelSU/Magisk, verify full Root grant and disable \"Umount modules\" for OnePlus Guard.\n" +
+                        "3. If the kernel still blocks inactive-slot writes, flash via Fastboot or TWRP."
+                }
+            )
+
+            lower.contains("read-only file system") -> FlashErrorDiagnosis(
+                title = if (isVi) "Hệ thống tệp chỉ đọc (Read-Only)" else "Read-Only File System",
+                cause = if (isVi) {
+                    "Phân vùng đích hoặc bộ nhớ lưu trữ đang ở trạng thái chỉ đọc."
+                } else {
+                    "The target partition or storage volume is mounted read-only."
+                },
+                suggestion = if (isVi) {
+                    "Chờ tiến trình Virtual A/B merge hoàn tất hoặc khởi động lại máy rồi thực hiện lại."
+                } else {
+                    "Wait for Virtual A/B merge to finish or reboot the device and try again."
+                }
+            )
+
+            lower.contains("permission denied") -> FlashErrorDiagnosis(
+                title = if (isVi) "Từ chối quyền truy cập (Permission Denied)" else "Permission Denied",
+                cause = if (isVi) {
+                    "Ứng dụng chưa có đủ quyền Root hoặc SELinux chặn truy cập tệp nguồn / phân vùng đích."
+                } else {
+                    "Insufficient Root privileges or SELinux blocked access to the source file or target block device."
+                },
+                suggestion = if (isVi) {
+                    "Kiểm tra lại quyền Root của OnePlus Guard trong KernelSU / Magisk / APatch và chọn lại tệp .img."
+                } else {
+                    "Re-verify Root permission for OnePlus Guard in KernelSU / Magisk / APatch and re-pick the .img file."
+                }
+            )
+
+            lower.contains("sparse image") || lower.contains("0x3aff26ed") -> FlashErrorDiagnosis(
+                title = if (isVi) "Sai định dạng ảnh (Android Sparse Image)" else "Unsupported Android Sparse Image",
+                cause = if (isVi) {
+                    "Tệp .img đang ở định dạng Sparse (chỉ dùng cho Fastboot), không thể ghi trực tiếp bằng dd."
+                } else {
+                    "The selected .img is an Android Sparse Image (Fastboot-only) and cannot be written with raw dd."
+                },
+                suggestion = if (isVi) {
+                    "Dùng tệp raw .img được trích xuất từ payload.bin hoặc bản sao lưu tạo bởi tab Sao lưu."
+                } else {
+                    "Use a raw .img extracted from payload.bin or backed up from the Backup tab."
+                }
+            )
+
+            lower.contains("no space left") || lower.contains("lớn hơn phân vùng đích") -> FlashErrorDiagnosis(
+                title = if (isVi) "Kích thước ảnh vượt quá phân vùng" else "Image Larger Than Target Partition",
+                cause = if (isVi) {
+                    "Tệp .img lớn hơn dung lượng thực tế của phân vùng đích."
+                } else {
+                    "The .img file exceeds the target partition's block size."
+                },
+                suggestion = if (isVi) {
+                    "Kiểm tra lại xem bạn đã chọn đúng tệp .img cho đúng phân vùng và đúng model máy chưa."
+                } else {
+                    "Double-check that you selected the right .img for the matching partition and device model."
+                }
+            )
+
+            lower.contains("sha-256 không khớp") || lower.contains("lỗi xác minh") -> FlashErrorDiagnosis(
+                title = if (isVi) "Xác minh SHA-256 không khớp" else "SHA-256 Verification Mismatch",
+                cause = if (isVi) {
+                    "Dữ liệu đọc lại từ phân vùng sau khi ghi không khớp với tệp gốc."
+                } else {
+                    "Data read back from the partition did not match the source image checksum."
+                },
+                suggestion = if (isVi) {
+                    "KHÔNG khởi động lại ngay! Hãy thử Flash lại lần nữa hoặc kiểm tra lại tệp .img gốc xem có bị hỏng không."
+                } else {
+                    "Do NOT reboot yet! Retry flashing or verify that the source .img file is not corrupted."
+                }
+            )
+
+            lower.contains("i/o error") || lower.contains("input/output error") -> FlashErrorDiagnosis(
+                title = if (isVi) "Lỗi đọc/ghi bộ nhớ (I/O Error)" else "Storage I/O Error",
+                cause = if (isVi) {
+                    "Xảy ra lỗi I/O khi đọc tệp nguồn hoặc ghi xuống bộ nhớ UFS."
+                } else {
+                    "An I/O error occurred while reading the source file or writing to UFS storage."
+                },
+                suggestion = if (isVi) {
+                    "Kiểm tra lại tệp .img (sao lưu/tải lại mới) và đảm bảo bộ nhớ còn đủ dung lượng trống."
+                } else {
+                    "Re-verify or re-download the .img file and ensure sufficient free storage space."
+                }
+            )
+
+            lower.contains("không tìm thấy phân vùng đích") -> FlashErrorDiagnosis(
+                title = if (isVi) "Không tìm thấy phân vùng đích" else "Target Partition Not Found",
+                cause = if (isVi) {
+                    "Thiết bị không có phân vùng hoặc hậu tố khe (_a/_b) như đã chọn."
+                } else {
+                    "The target block device or slot suffix (_a/_b) does not exist on this device."
+                },
+                suggestion = if (isVi) {
+                    "Kiểm tra lại tên phân vùng và chọn đúng chế độ khe (Khe chờ / Không hậu tố)."
+                } else {
+                    "Verify the partition name and slot target (Inactive Slot vs. No Suffix)."
+                }
+            )
+
+            else -> {
+                val lastError = logs.lastOrNull { it.level == LogLevel.ERROR }?.message
+                    ?: (if (isVi) "Lệnh hệ thống trả về mã lỗi không xác định." else "System command exited with an error.")
+                FlashErrorDiagnosis(
+                    title = if (isVi) "Không thể hoàn tất quá trình Flash" else "Flash Operation Failed",
+                    cause = lastError,
+                    suggestion = if (isVi) {
+                        "Nhấn biểu tượng Sao chép góc phải khung log để kiểm tra chi tiết hoặc gửi báo lỗi."
+                    } else {
+                        "Tap the Copy button on the log box to inspect full details or report the issue."
+                    }
+                )
+            }
+        }
+    }
 }
+
+data class FlashErrorDiagnosis(
+    val title: String,
+    val cause: String,
+    val suggestion: String
+)
 

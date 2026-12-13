@@ -10,6 +10,7 @@ import com.oneplusguard.app.data.BackupPartitionItem
 import com.oneplusguard.app.data.DeviceInfo
 import com.oneplusguard.app.data.ExtractablePartition
 import com.oneplusguard.app.data.ExtractionPickerState
+import com.oneplusguard.app.data.FlashErrorDiagnosis
 import com.oneplusguard.app.data.FlashJobItem
 import com.oneplusguard.app.data.GuardPartition
 import com.oneplusguard.app.data.GuardProfileManager
@@ -34,6 +35,7 @@ import com.oneplusguard.app.ota.query.OtaQueryClient
 import com.oneplusguard.app.ota.query.OtaQueryConfig
 import com.oneplusguard.app.ota.query.OtaUpdate
 import com.oneplusguard.app.ota.query.OtaUtils.resolvedOtaVersion
+import com.oneplusguard.app.ota.query.SystemOtaDbReader
 import kotlinx.coroutines.Job
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -54,7 +56,8 @@ data class FlashLogState(
     val stepLabel: String = "",
     val progress: Float = 0f,
     val logs: List<LogLine> = emptyList(),
-    val showRebootButton: Boolean = false
+    val showRebootButton: Boolean = false,
+    val errorDiagnosis: FlashErrorDiagnosis? = null
 )
 
 data class ChangelogState(
@@ -502,6 +505,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             )
 
             _uiState.update { state ->
+                val isVi = state.language == AppLanguage.VI
+                val diagnosis = if (allOk) null
+                else RootUtils.diagnoseFlashError(state.flashLogState.logs, isVi)
                 state.copy(
                     flashLogState = state.flashLogState.copy(
                         isRunning = false,
@@ -516,9 +522,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         stepLabel = if (successCount > 0) {
                             "Đã lưu tại: $sdcardBackupDir"
                         } else {
-                            "Backup thất bại — kiểm tra log bên dưới."
+                            "Backup thất bại — kiểm tra nguyên nhân bên dưới."
                         },
-                        showRebootButton = false
+                        showRebootButton = false,
+                        errorDiagnosis = diagnosis
                     )
                 )
             }
@@ -767,7 +774,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val hasTemporaryFile = jobs.any { it.isTemporaryFile }
 
             try {
-                jobs.forEachIndexed { index, job ->
+                for ((index, job) in jobs.withIndex()) {
                     val stepWeight = 1f / jobs.size.toFloat()
                     val baseProgress = index * stepWeight
 
@@ -785,7 +792,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             "✗ Đã dừng tiến trình ngay lập tức do lỗi tại ${job.partition}${job.slotSuffix}!",
                             LogLevel.ERROR
                         )
-                        return@forEachIndexed
+                        break
                     }
                 }
             } finally {
@@ -818,6 +825,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             _uiState.update { state ->
+                val isVi = state.language == AppLanguage.VI
+                val diagnosis = if (allSucceeded) null
+                else RootUtils.diagnoseFlashError(state.flashLogState.logs, isVi)
                 state.copy(
                     flashLogState = state.flashLogState.copy(
                         isRunning = false,
@@ -827,9 +837,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         stepLabel = if (allSucceeded) {
                             "Hoàn tất! Đã xác minh SHA-256 thành công."
                         } else {
-                            "Quá trình Flash thất bại — kiểm tra log bên dưới."
+                            diagnosis?.title ?: "Quá trình Flash thất bại — kiểm tra log bên dưới."
                         },
-                        showRebootButton = allSucceeded
+                        showRebootButton = allSucceeded,
+                        errorDiagnosis = diagnosis
                     )
                 )
             }
@@ -932,6 +943,61 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     it.copy(
                         isCheckingOta = false,
                         otaError = err.message ?: "Lỗi truy vấn máy chủ OTA"
+                    )
+                }
+            }
+        }
+    }
+
+    fun readSystemOtaDb() {
+        val state = _uiState.value
+        val isVi = state.language == AppLanguage.VI
+        if (!state.deviceInfo.isRooted) {
+            showSnackbar(
+                if (isVi) "Cần quyền Root để đọc cơ sở dữ liệu OTA hệ thống (ota.db)."
+                else "Root access is required to read system OTA database (ota.db)."
+            )
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            _uiState.update { it.copy(isCheckingOta = true, otaError = null) }
+            val result = SystemOtaDbReader.readUpdates(getApplication())
+            result.onSuccess { list ->
+                if (list.isEmpty()) {
+                    _uiState.update {
+                        it.copy(
+                            isCheckingOta = false,
+                            otaError = if (isVi) {
+                                "Chưa có gói OTA nào trong ota.db hệ thống. Hãy vào Cài đặt → Cập nhật phần mềm kiểm tra trước rồi thử lại."
+                            } else {
+                                "No cached OTA found in system ota.db. Check for updates in System Settings first, then retry."
+                            }
+                        )
+                    }
+                } else {
+                    _uiState.update { current ->
+                        val merged = OtaQueryClient.mergeAndDeduplicate(list + current.otaResults.orEmpty())
+                        current.copy(
+                            isCheckingOta = false,
+                            otaResults = merged,
+                            otaError = null,
+                            snackbarMessage = if (isVi) {
+                                "Đã đọc ${list.size} gói OTA từ hệ thống (ota.db)."
+                            } else {
+                                "Found ${list.size} OTA package(s) from system ota.db."
+                            }
+                        )
+                    }
+                    if (_uiState.value.autoArbDetection) {
+                        list.forEach { ota -> checkArbForOta(ota) }
+                    }
+                    list.forEach { ota -> loadChangelogForOta(ota) }
+                }
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        isCheckingOta = false,
+                        otaError = err.message ?: (if (isVi) "Không thể đọc ota.db hệ thống." else "Failed to read system ota.db.")
                     )
                 }
             }

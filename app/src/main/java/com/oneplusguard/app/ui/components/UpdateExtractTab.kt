@@ -138,13 +138,19 @@ private fun extractProjectId(ota: OtaUpdate): String {
 private fun isOfficialRelease(ota: OtaUpdate): Boolean {
     val status = (ota.status ?: "").lowercase()
     val type = (ota.versionTypeH5 ?: "").lowercase()
-    return !status.contains("beta") && !type.contains("beta") && !type.contains("alpha")
+    val source = (ota.sourceTag ?: "").lowercase()
+    return !status.contains("beta") &&
+        !type.contains("beta") &&
+        !type.contains("alpha") &&
+        !source.contains("beta") &&
+        !source.contains("ota.db")
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun UpdateAndExtractTabContent(
     language: AppLanguage,
+    isRooted: Boolean,
     queryConfig: OtaQueryConfig,
     availableRegions: List<String>,
     isCheckingOta: Boolean,
@@ -157,6 +163,7 @@ fun UpdateAndExtractTabContent(
     onUpdateConfig: (OtaQueryConfig) -> Unit,
     onResetConfig: () -> Unit,
     onCheckOta: () -> Unit,
+    onScanSystemOtaDb: () -> Unit,
     onSelectOtaDetails: (OtaUpdate) -> Unit,
     onScanPayloadFromUrl: (String, String) -> Unit,
     onPickLocalZip: () -> Unit,
@@ -355,6 +362,53 @@ fun UpdateAndExtractTabContent(
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             softWrap = false
+                        )
+                    }
+                }
+
+                // Beta-only helper: Read cached Beta OTA directly from system ota.db via Root
+                AnimatedVisibility(
+                    visible = queryConfig.isBeta,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically()
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilledTonalButton(
+                            onClick = onScanSystemOtaDb,
+                            enabled = isRooted && !isCheckingOta && !isScanningPayload,
+                            shape = RoundedCornerShape(50),
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = colors.warning.copy(alpha = 0.14f),
+                                contentColor = colors.warning
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(44.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.SystemUpdateAlt,
+                                contentDescription = null,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = if (isVi) "Đọc gói Beta từ OTA hệ thống (ota.db)" else "Scan System OTA (ota.db · Root)",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Text(
+                            text = if (isVi) {
+                                "Kết hợp truy vấn OPPO Beta/RC, Community Beta Feed và đọc trực tiếp ota.db khi máy vừa kiểm tra Beta trong Cài đặt."
+                            } else {
+                                "Combines OPPO Beta/RC query, Community Beta Feed, and direct Root ota.db scan after checking in System Settings."
+                            },
+                            fontSize = 11.sp,
+                            color = colors.textSecondary,
+                            lineHeight = 15.sp
                         )
                     }
                 }
@@ -971,6 +1025,23 @@ private fun OtaResultSummaryCard(
                             color = if (official) colors.success else colors.warning,
                             maxLines = 1,
                             softWrap = false
+                        )
+                    }
+                }
+
+                if (!ota.sourceTag.isNullOrBlank() && ota.sourceTag != "OPPO Official") {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = colors.primaryContainer
+                    ) {
+                        Text(
+                            text = ota.sourceTag,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.primary,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
                 }
