@@ -77,7 +77,9 @@ import com.luckyzyx.luckytool.ui.service.XposedServiceBridge
 import com.luckyzyx.luckytool.ui.theme.LocalUiMode
 import com.luckyzyx.luckytool.ui.theme.UiMode
 import com.luckyzyx.luckytool.utils.AppIconCache
+import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.PrefState
+import com.luckyzyx.luckytool.utils.sendPrefsValue
 import com.oneplusguard.app.data.AppLanguage
 import com.oneplusguard.app.ui.theme.AquamorphicTheme
 import com.topjohnwu.superuser.Shell
@@ -319,7 +321,10 @@ fun AquamorphicTweaksHub(
                         spec = spec,
                         state = pageState,
                         modifier = Modifier.fillMaxSize(),
-                        sendValue = { _, _ -> },
+                        sendValue = { key, value ->
+                            val targetPkg = spec.packName.ifBlank { "system" }
+                            runCatching { baseContext.sendPrefsValue(targetPkg, key, value) }
+                        },
                         scrollTarget = activeEntry.scrollTarget,
                         onNavigate = { targetKey, targetTitle ->
                             val nextKey = ScopePageRegistry.pageTargetMap[targetKey] ?: targetKey
@@ -334,14 +339,18 @@ fun AquamorphicTweaksHub(
             // HUB ROOT VIEW (pinned above FloatingNavBar)
             val statusColor = if (isModuleActive) colors.success else colors.warning
             val scopeCount = remember(isModuleActive) {
-                runCatching { YukiHook.Module.scope.packages.size }.getOrDefault(0)
+                XposedServiceBridge.activeScopePackages().size
             }
             val apiVer = remember(isModuleActive) {
-                runCatching { YukiHook.Status.Executor.apiVersion }.getOrDefault(0)
+                XposedServiceBridge.frameworkApiVersion.takeIf { it > 0 }
+                    ?: runCatching { YukiHook.Status.Executor.apiVersion }.getOrDefault(0)
+            }
+            val hasRemotePrefs = remember(isModuleActive) {
+                XposedServiceBridge.preferences(ModulePrefs) != null
             }
             val statusLabel = if (isModuleActive) {
-                if (isVi) "LSPosed API $apiVer · $scopeCount scopes · ColorOS 17"
-                else "LSPosed API $apiVer · $scopeCount scopes · ColorOS 17"
+                val prefsBadge = if (hasRemotePrefs) "RemotePrefs ✓" else "Local ⚠"
+                "LSPosed API $apiVer · $scopeCount scopes · $prefsBadge"
             } else {
                 if (isVi) "Chưa kích hoạt trong LSPosed" else "Inactive in LSPosed"
             }

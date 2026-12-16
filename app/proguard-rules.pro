@@ -32,10 +32,13 @@
 -keep class com.luckyzyx.luckytool.service.** { *; }
 -keep class com.luckyzyx.luckytool.receiver.** { *; }
 -keep class com.luckyzyx.luckytool.data.** { *; }
+-keep class com.luckyzyx.luckytool.utils.** { *; }
+-keep class com.luckyzyx.luckytool.ui.service.** { *; }
 -keep class com.luckyzyx.luckytool.I** { *; }
 -keep class org.lsposed.corepatch.** { *; }
 -keep class com.highcapable.yukihookapi.** { *; }
 -keep class com.highcapable.kavaref.** { *; }
+-keep class com.highcapable.betterandroid.** { *; }
 -keep class org.luckypray.dexkit.** { *; }
 -keepattributes *Annotation*,Signature
 

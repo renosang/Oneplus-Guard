@@ -33,7 +33,16 @@ class ColorLyricModule : XposedModule() {
 
     override fun onModuleLoaded(param: ModuleLoadedParam) = forEach("onModuleLoaded") { it.onModuleLoaded(param) }
 
-    override fun onPackageLoaded(param: PackageLoadedParam) = forEach("onPackageLoaded") { it.onPackageLoaded(param) }
+    override fun onPackageLoaded(param: PackageLoadedParam) {
+        forEach("onPackageLoaded") { it.onPackageLoaded(param) }
+        // LibXposed API 100 never calls onPackageReady(); LibXposedBaseEntry dispatches
+        // YukiHook loadApp() hookers exclusively in onPackageReady(), so bridge API 100 here.
+        val apiVer = runCatching { getApiVersion() }.getOrDefault(102)
+        if (apiVer < 101 && param.packageName != "android") {
+            runCatching { luckyTool.onPackageReady(Api100PackageReadyAdapter(param)) }
+                .onFailure { log(Log.ERROR, TAG, "API 100 onPackageReady bridge failed in LuckyToolLibXposedEntry", it) }
+        }
+    }
 
     override fun onPackageReady(param: PackageReadyParam) = forEach("onPackageReady") { it.onPackageReady(param) }
 
@@ -67,6 +76,20 @@ class ColorLyricModule : XposedModule() {
                 log(Log.ERROR, TAG, "$callback failed in ${part.javaClass.simpleName}", failure)
             }
         }
+    }
+
+    private class Api100PackageReadyAdapter(
+        private val delegate: PackageLoadedParam,
+    ) : PackageReadyParam {
+        override fun getPackageName(): String = delegate.packageName
+        override fun getApplicationInfo() = delegate.applicationInfo
+        override fun isFirstPackage(): Boolean = delegate.isFirstPackage
+        override fun getDefaultClassLoader(): ClassLoader = delegate.defaultClassLoader
+        override fun getClassLoader(): ClassLoader = runCatching {
+            delegate.javaClass.getMethod("getClassLoader").invoke(delegate) as? ClassLoader
+        }.getOrNull() ?: delegate.defaultClassLoader
+        override fun getAppComponentFactory(): android.app.AppComponentFactory =
+            android.app.AppComponentFactory()
     }
 
     private companion object {

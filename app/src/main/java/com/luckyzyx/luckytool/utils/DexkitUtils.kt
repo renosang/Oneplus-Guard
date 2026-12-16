@@ -29,8 +29,12 @@ object DexkitUtils {
      */
     @SuppressLint("DuplicateCreateDexKit")
     fun create(appPath: String, result: (DexKitBridge) -> Unit) {
-        System.loadLibrary("dexkit")
-        DexKitBridge.create(appPath).use { result(it) }
+        try {
+            System.loadLibrary("dexkit")
+            DexKitBridge.create(appPath).use { result(it) }
+        } catch (t: Throwable) {
+            YLog.error("DexkitUtils.create failed for $appPath: ${t.message}", t, tag = tag)
+        }
     }
 
     /**

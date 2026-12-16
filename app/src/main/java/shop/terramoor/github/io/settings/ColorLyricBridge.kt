@@ -199,12 +199,14 @@ object ColorLyricBridge {
         scope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    val inScope = NativeContract.SYSTEM_UI in YukiHook.Module.scope.packages
+                    val inScope = NativeContract.SYSTEM_UI in XposedServiceBridge.activeScopePackages()
                     val prefs = remotePrefs
                         ?: XposedServiceBridge.preferences(CapsuleSettings.GROUP)
                         ?: throw IllegalStateException("Remote preferences unavailable")
                     remotePrefs = prefs
-                    Triple(inScope, YukiHook.Status.Executor.apiVersion, CapsuleSettings.read(prefs))
+                    val apiVer = XposedServiceBridge.frameworkApiVersion.takeIf { it > 0 }
+                        ?: YukiHook.Status.Executor.apiVersion
+                    Triple(inScope, apiVer, CapsuleSettings.read(prefs))
                 }
             }
             result.onSuccess { (inScope, apiVer, settings) ->

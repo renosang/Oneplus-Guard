@@ -38,11 +38,15 @@ object XposedServiceBridge {
     private var initialized = false
 
     /**
-     * 框架 service 是否可用：回调直接给出的值，不含 scope 判定。
-     * 只有它为 true 时 remote prefs 才是真的 remote（否则 YukiHookPreferences 会静默回落本地存储）。
+     * 框架 service 是否可用：兼容 API 101/102（YukiHook 原生）及 API 100（直连已绑定的 XposedService）。
+     * 只有它为 true 时 remote prefs 才是真的 remote（否则会回落本地存储）。
      */
     @Volatile
     var isAvailable = false
+        private set
+
+    @Volatile
+    var frameworkApiVersion: Int = 0
         private set
 
     private val _isModuleActive = MutableStateFlow(false)
@@ -55,16 +59,49 @@ object XposedServiceBridge {
 
     private val remotePreferences = mutableMapOf<String, SharedPreferences>()
 
+    /**
+     * Reflectively read the bound [io.github.libxposed.service.XposedService] from YukiHook's
+     * [com.highcapable.yukihookapi.runtime.libxposed.LibXposedService.services] map so LSPosed
+     * API 100 (which YukiHook 1.5.0's `apiVersion >= 101` gate rejects) still gets RemotePreferences & scope.
+     */
+    @Suppress("UNCHECKED_CAST")
+    private fun boundRawServiceOrNull(): io.github.libxposed.service.XposedService? = runCatching {
+        val cls = Class.forName("com.highcapable.yukihookapi.runtime.libxposed.LibXposedService")
+        val field = cls.getDeclaredField("services").apply { isAccessible = true }
+        val map = field.get(null) as? Map<*, *> ?: return@runCatching null
+        synchronized(map) {
+            map.values.singleOrNull() as? io.github.libxposed.service.XposedService
+        }
+    }.getOrNull()
+
+    fun activeScopePackages(): List<String> {
+        val yukiScopes = runCatching {
+            if (YukiHook.Module.scope.isAvailable) YukiHook.Module.scope.packages else emptyList()
+        }.getOrDefault(emptyList())
+        if (yukiScopes.isNotEmpty()) return yukiScopes
+        return runCatching { boundRawServiceOrNull()?.scope.orEmpty() }.getOrDefault(emptyList())
+    }
+
     fun init() {
         if (initialized) return
         initialized = true
-        YukiHook.Status.observeFrameworkService { available ->
-            isAvailable = available
+        YukiHook.Status.observeFrameworkService { yukiAvailable ->
+            val rawService = if (yukiAvailable) null else boundRawServiceOrNull()
+            val effectiveAvailable = yukiAvailable || rawService != null
+            isAvailable = effectiveAvailable
+            frameworkApiVersion = if (yukiAvailable) {
+                runCatching { YukiHook.Status.Executor.apiVersion }.getOrDefault(0)
+            } else {
+                runCatching { rawService?.apiVersion ?: 0 }.getOrDefault(0)
+            }
+            if (!effectiveAvailable) {
+                synchronized(remotePreferences) { remotePreferences.clear() }
+            }
             updateActiveState()
             LogUtils.d(
                 TAG,
-                if (available) "onServiceBind" else "onServiceDied",
-                "framework ${YukiHook.Status.Executor.name} API ${YukiHook.Status.Executor.apiVersion}",
+                if (effectiveAvailable) "onServiceBind" else "onServiceDied",
+                "framework ${YukiHook.Status.Executor.name} API $frameworkApiVersion (yuki=$yukiAvailable, raw=${rawService != null})",
                 true
             )
         }
@@ -73,7 +110,7 @@ object XposedServiceBridge {
     /** scope 是 Binder 调用：框架进程异常时会抛，读失败按未激活处理并记日志 */
     private fun updateActiveState() {
         _isModuleActive.value = isAvailable && runCatching {
-            YukiHook.Module.scope.isAvailable && YukiHook.Module.scope.packages.isNotEmpty()
+            activeScopePackages().isNotEmpty()
         }.onFailure { LogUtils.e(TAG, "updateActiveState", "read module scope failed: $it", true) }
             .getOrDefault(false)
     }
@@ -82,15 +119,21 @@ object XposedServiceBridge {
      * remote prefs（宿主进程 YukiHookPreferences 的同一数据源）。
      * 按名字缓存实例：调用方（[com.luckyzyx.luckytool.utils.PrefState]）用实例身份判断数据源是否切换、
      * 并把变更监听器注册在拿到的实例上，每次新建包装对象会让它每次都当成「数据源变了」而全量重读。
-     * service 不可用、或取用失败（框架缺 remote 能力、多框架并存、Context 未就绪都会抛）时返回 null，
-     * 由调用方回落本地 prefs，避免静默读写成模块自己的本地存储。
+     * service 不可用、或取用失败时返回 null，由调用方回落本地 prefs。
      */
     fun preferences(name: String): SharedPreferences? {
         if (!isAvailable) return null
         return runCatching {
             synchronized(remotePreferences) {
                 remotePreferences.getOrPut(name) {
-                    RemotePreferences(ModuleApplication.requireContext().preferences(name))
+                    val yukiReady = runCatching { YukiHook.Status.isModuleActive }.getOrDefault(false)
+                    if (yukiReady) {
+                        RemotePreferences(ModuleApplication.requireContext().preferences(name))
+                    } else {
+                        val raw = boundRawServiceOrNull()
+                            ?: throw IllegalStateException("XposedService not bound")
+                        RawRemotePreferences(raw.getRemotePreferences(name))
+                    }
                 }
             }
         }.onFailure { LogUtils.e(TAG, "preferences", "open remote prefs failed: $it", true) }
@@ -210,6 +253,87 @@ private class RemotePreferences(private val prefs: YukiHookPreferences) : Shared
 
         override fun apply() {
             delegate.apply()
+            notifyChanged(cleared, changedKeys)
+        }
+
+        private fun track(key: String, block: () -> Unit): SharedPreferences.Editor {
+            changedKeys.add(key)
+            block()
+            return this
+        }
+    }
+}
+
+/**
+ * Direct adapter for [io.github.libxposed.service.XposedService.getRemotePreferences] used on
+ * LSPosed API 100 where YukiHook 1.5.0's `apiVersion >= 101` gate does not open remote prefs.
+ */
+private class RawRemotePreferences(private val delegate: SharedPreferences) : SharedPreferences by delegate {
+    private val listeners =
+        Collections.synchronizedMap(WeakHashMap<OnSharedPreferenceChangeListener, Any>())
+
+    override fun registerOnSharedPreferenceChangeListener(listener: OnSharedPreferenceChangeListener?) {
+        if (listener != null) listeners[listener] = Unit
+        delegate.registerOnSharedPreferenceChangeListener(listener)
+    }
+
+    override fun unregisterOnSharedPreferenceChangeListener(listener: OnSharedPreferenceChangeListener?) {
+        if (listener != null) listeners.remove(listener)
+        delegate.unregisterOnSharedPreferenceChangeListener(listener)
+    }
+
+    override fun edit(): SharedPreferences.Editor = NotifyingRawEditor(delegate.edit())
+
+    private fun notifyChanged(cleared: Boolean, changedKeys: Set<String>) {
+        val snapshot = synchronized(listeners) { listeners.keys.toList() }
+        if (snapshot.isEmpty()) return
+        snapshot.forEach { listener ->
+            if (cleared) listener.onSharedPreferenceChanged(this, null)
+            changedKeys.forEach { listener.onSharedPreferenceChanged(this, it) }
+        }
+    }
+
+    private inner class NotifyingRawEditor(
+        private val editor: SharedPreferences.Editor,
+    ) : SharedPreferences.Editor {
+        private val changedKeys = linkedSetOf<String>()
+        private var cleared = false
+
+        override fun putString(key: String, value: String?): SharedPreferences.Editor =
+            if (value == null) remove(key) else track(key) { editor.putString(key, value) }
+
+        override fun putStringSet(key: String, values: MutableSet<String>?): SharedPreferences.Editor =
+            if (values == null) remove(key) else track(key) { editor.putStringSet(key, HashSet(values)) }
+
+        override fun putInt(key: String, value: Int): SharedPreferences.Editor =
+            track(key) { editor.putInt(key, value) }
+
+        override fun putLong(key: String, value: Long): SharedPreferences.Editor =
+            track(key) { editor.putLong(key, value) }
+
+        override fun putFloat(key: String, value: Float): SharedPreferences.Editor =
+            track(key) { editor.putFloat(key, value) }
+
+        override fun putBoolean(key: String, value: Boolean): SharedPreferences.Editor =
+            track(key) { editor.putBoolean(key, value) }
+
+        override fun remove(key: String): SharedPreferences.Editor =
+            track(key) { editor.remove(key) }
+
+        override fun clear(): SharedPreferences.Editor {
+            cleared = true
+            editor.clear()
+            return this
+        }
+
+        override fun commit(): Boolean {
+            val committed = editor.commit()
+            notifyChanged(cleared, changedKeys)
+            return committed
+        }
+
+        override fun apply() {
+            editor.apply()
             notifyChanged(cleared, changedKeys)
         }
 
