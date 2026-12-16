@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="reborn_module_description" translatable="false">LuckyTool Reborn · independent enhanced fork of LuckyTool\nUpstream: luckyzyx / 憶清鳴 · github.com/luckyzyx/LuckyTool\nFork: Zechariah0825 · GPL-3.0 · ColorOS Xposed module</string>
+    <string name="reborn_module_description" translatable="false">ColorOS / OxygenOS system &amp; app tweaks module (GNU GPL-3.0)</string>
     <!-- Application -->
     <string name="xposeddescription">Xposed module for extended optimization of ColorOS, free forever\nIt is forbidden to share, reprint, steal and sell and other illegal purposes\nDeveloper: luckyzyx</string>
     <string name="sharedUserLabel" translatable="false">LuckyTool user</string>
@@ -361,9 +361,9 @@
     <string name="statusbar_control_center_clock_red_one_mode">Control center red one mode</string>
     <string name="remove_control_center_clock_red_one">Remove control center clock red one</string>
     <string name="remove_control_center_date_comma">Remove control center date comma</string>
-    <string name="statusbar_control_center_date_show_lunar" translatable="false">控制中心显示农历</string>
-    <string name="statusbar_control_center_date_disable_text_scroll" translatable="false">禁用竖屏日期文字滚动</string>
-    <string name="statusbar_control_center_date_set_display_mode_horizontal" translatable="false">设置横屏日期显示模式</string>
+    <string name="statusbar_control_center_date_show_lunar" translatable="false">Show lunar date in Control Center</string>
+    <string name="statusbar_control_center_date_disable_text_scroll" translatable="false">Disable portrait date text marquee</string>
+    <string name="statusbar_control_center_date_set_display_mode_horizontal" translatable="false">Landscape date display mode</string>
     <string name="fix_control_center_date_display">Fix control center date display</string>
     <string name="fix_control_center_date_display_suammry">Fix the problem that the date cannot be displayed completely</string>
     <string name="remove_control_center_carriers">Remove control center carriers</string>
@@ -883,7 +883,7 @@
     <string name="enable_swipe_up_navigation_gesture">Enable swipe-up navigation gesture</string>
     <string name="enable_touch_membrane_protector_mode">Enable touch membrane protection mode</string>
     <string name="enable_game_acceleration">Enable game acceleration</string>
-    <string name="force_display_content_recommend" translatable="false">强制显示内容推荐</string>
+    <string name="force_display_content_recommend" translatable="false">Force display content recommendations</string>
     
     <string name="settings_about_device">About Device</string>
     <string name="remove_device_name_change_limit">Remove device name change restrictions</string>
@@ -911,10 +911,10 @@
     
     <string name="settings_other_preference">Other Preferences</string>
     <string name="remove_top_account_display">Remove top account display</string>
-    <string name="disable_cn_special_edition_setting" translatable="false">禁用CN特供版设置</string>
-    <string name="fix_default_app_jump_problem" translatable="false">修复默认应用跳转问题</string>
-    <string name="fix_default_app_jump_problem_summary" translatable="false">修复后即可跳转正确的权限控制器默认应用页面</string>
-    <string name="force_display_auto_launch_jump_option" translatable="false">强制显示自启动跳转选项</string>
+    <string name="disable_cn_special_edition_setting" translatable="false">Disable CN special edition settings</string>
+    <string name="fix_default_app_jump_problem" translatable="false">Fix default app redirect issue</string>
+    <string name="fix_default_app_jump_problem_summary" translatable="false">Fixes redirection to the correct permission controller default apps page</string>
+    <string name="force_display_auto_launch_jump_option" translatable="false">Force display auto-launch redirect option</string>
     
     <string name="remove_settings_bottom_laboratory">Remove settings bottom laboratory</string>
     <string name="force_display_bottom_google_settings">Force to show Google at the bottom of the settings</string>
@@ -939,10 +939,10 @@
     <string name="enable_ai_master_watermark">Enable AI master watermark</string>
     <string name="enable_hassel_watermark">Enable Hasselblad Watermark</string>
     <string name="enable_privacy_watermark">Enable Privacy Watermark</string>
-    <string name="enable_spring_festival_watermark" translatable="false">启用新春水印</string>
-    <string name="enable_spring_festival_watermark_summary" translatable="false">前提条件: 相册必须支持新春水印</string>
-    <string name="enable_national_day_watermark" translatable="false">启用国庆水印</string>
-    <string name="enable_national_day_watermark_summary" translatable="false">前提条件: 相册必须支持国庆水印</string>
+    <string name="enable_spring_festival_watermark" translatable="false">Enable Spring Festival watermark</string>
+    <string name="enable_spring_festival_watermark_summary" translatable="false">Prerequisite: Gallery must support the Spring Festival watermark</string>
+    <string name="enable_national_day_watermark" translatable="false">Enable National Day watermark</string>
+    <string name="enable_national_day_watermark_summary" translatable="false">Prerequisite: Gallery must support the National Day watermark</string>
     
     <string name="CameraFilter">Filter</string>
     <string name="remove_filter_model_limit">Remove filter model limit</string>
@@ -1254,7 +1254,7 @@
     <string name="device_guid">Device GUID</string>
     <string name="oplusota_copy_tip">Long press the input box to copy it individually</string>
     <string name="oplusota_copyall">Copy All</string>
-    <string name="authorized" translatable="false">禁止引流、搬运、转载、售卖、分享、分流\n提倡授之以渔,切莫授之以鱼</string>
+    <string name="authorized" translatable="false">Open-source under GNU GPL-3.0</string>
     
     <!--Donate-->
     <string name="donate_tv_title">Support Development</string>

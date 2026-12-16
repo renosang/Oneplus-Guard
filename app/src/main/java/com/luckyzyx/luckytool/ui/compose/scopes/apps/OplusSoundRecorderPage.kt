@@ -45,7 +45,7 @@ object OplusSoundRecorderPage {
             switch(
                 key = "expand_voip_recorder_whitelist",
                 title = c.getString(R.string.expand_voip_recorder_whitelist),
-                summary = "企业微信,TIM,飞书,抖音",
+                summary = "WeCom, TIM, Lark, Douyin",
                 enabled = c.checkPackName("com.oplus.audiomonitor"),
             )
         }

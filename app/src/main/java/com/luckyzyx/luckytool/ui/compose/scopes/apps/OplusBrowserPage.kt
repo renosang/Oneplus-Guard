@@ -11,10 +11,6 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.checkPackName
 import com.luckyzyx.luckytool.utils.showToast
 
-/**
- * 浏览器页：按主页、标签页、搜索、下载和我的页面统一组织功能。
- * 简洁模式入口只在装有 com.heytap.browser 时出现，点击跳浏览器自身的首页设置页。
- */
 object OplusBrowserPage {
 
     val spec = ScopePageSpec(
@@ -24,8 +20,11 @@ object OplusBrowserPage {
         scopes = arrayOf("com.heytap.browser"),
         restartEnabled = true,
     ) {
-        val c = requireNotNull(context) { "ScopeScreen 未注入 Context" }
-        category("主页")
+        val c = requireNotNull(context) { "ScopeScreen Context missing" }
+        val isVi = c.resources.configuration.locales[0]?.language == "vi"
+        fun t(vi: String, en: String) = if (isVi) vi else en
+
+        category(t("Trang chủ", "Home"))
         if (c.checkPackName("com.heytap.browser")) {
             custom(title = c.getString(R.string.browser_concise_mode)) {
                 PrefRowInset {
@@ -57,49 +56,57 @@ object OplusBrowserPage {
         }
         list(
             key = C.HOME_MODE,
-            title = "主页显示模式",
-            entries = arrayOf("原始主页（不替换）", "自定义网址", "纯净空白页", "我的快捷链接"),
+            title = t("Chế độ hiển thị trang chủ", "Home page display mode"),
+            entries = arrayOf(
+                t("Trang chủ gốc (không thay thế)", "Original home page"),
+                t("URL tùy chỉnh", "Custom URL"),
+                t("Trang trắng tinh gọn", "Clean blank page"),
+                t("Lối tắt của tôi", "My quick shortcuts"),
+            ),
             entryValues = arrayOf(C.ORIGINAL, C.URL, C.BLANK, C.SHORTCUTS),
             default = C.ORIGINAL,
             notify = true,
         )
         editText(
             key = C.HOME_URL,
-            title = "自定义主页网址",
+            title = t("URL trang chủ tùy chỉnh", "Custom home page URL"),
             hint = "https://www.google.com",
-            summary = "仅在「自定义网址」模式下使用（http/https）",
+            summary = t("Chỉ dùng ở chế độ \"URL tùy chỉnh\" (http/https)", "Used only in \"Custom URL\" mode (http/https)"),
             validate = { value ->
                 if (value.isBlank() || C.validHttpUrl(value) != null) null
-                else "请输入完整的 http/https 网址"
+                else t("Vui lòng nhập đầy đủ địa chỉ http/https", "Please enter a valid http/https URL")
             },
             notify = true,
         )
         editText(
             key = C.HOME_SHORTCUTS,
-            title = "编辑主页快捷链接",
-            summary = "每行一个：名称 | https://网址",
+            title = t("Chỉnh sửa lối tắt trang chủ", "Edit home page shortcuts"),
+            summary = t("Mỗi dòng một mục: Tên | https://url", "One per line: Name | https://url"),
             hint = "Google | https://www.google.com",
-            dialogMessage = "可增加、编辑、删除或调整顺序；每行一条，调整文本行顺序即可排序。最多 24 条。",
+            dialogMessage = t(
+                "Có thể thêm, sửa, xóa hoặc sắp xếp lại thứ tự từng dòng (tối đa 24 mục).",
+                "Add, edit, delete, or reorder lines. One shortcut per line, up to 24 entries."
+            ),
             maxLines = 12,
             validate = { C.entriesError(it, search = false) },
             notify = true,
         )
-        category("导航与标签页")
+        category(t("Điều hướng & Tab", "Navigation & Tabs"))
         switch(
             key = C.HIDE_BOTTOM_TABS,
-            title = "移除底部「视频」和「小说」",
-            summary = "保留首页、搜索+、我的；重新启动浏览器生效",
+            title = t("Ẩn tab \"Video\" và \"Tiểu thuyết\" ở thanh dưới", "Remove bottom \"Video\" and \"Novel\" tabs"),
+            summary = t("Giữ lại Trang chủ, Tìm kiếm+, Tôi; khởi động lại trình duyệt để áp dụng", "Keep Home, Search+, Me; restart browser to apply"),
             notify = true,
         )
         switch(
             key = "remove_browser_window_limit_number",
             title = c.getString(R.string.remove_browser_window_limit_number),
         )
-        category("搜索页")
+        category(t("Trang tìm kiếm", "Search Page"))
         switch(
             key = "reborn_browser_search_history_only",
-            title = "搜索页仅保留搜索历史",
-            summary = "移除空搜索页的广告、热榜与推荐，保留搜索、历史和清除历史；重启浏览器生效",
+            title = t("Chỉ giữ lại lịch sử tìm kiếm", "Keep search history only"),
+            summary = t("Loại bỏ quảng cáo, tin nóng và gợi ý trên trang tìm kiếm trống; khởi động lại trình duyệt", "Remove ads, trending topics, and recommendations; restart browser to apply"),
             default = true,
             notify = true,
         )
@@ -107,11 +114,11 @@ object OplusBrowserPage {
             key = "remove_browser_search_bar_app_promotion",
             title = c.getString(R.string.remove_browser_search_bar_app_promotion),
         )
-        category("搜索引擎")
+        category(t("Công cụ tìm kiếm", "Search Engines"))
         switch(
             key = C.SEARCH_EXTEND,
-            title = "向浏览器原生列表添加 Bing、Google 和自定义引擎",
-            summary = "目标 40.10.21.9.6 / 40.10.25.2；实验性，更改后重启浏览器",
+            title = t("Thêm Bing, Google và công cụ tùy chỉnh vào danh sách gốc", "Add Bing, Google, and custom engines to native list"),
+            summary = t("Thử nghiệm; khởi động lại trình duyệt sau khi thay đổi", "Experimental; restart browser after changing"),
             default = false,
             notify = true,
         )
@@ -121,18 +128,22 @@ object OplusBrowserPage {
         val savedEngine = C.searchEngineById(savedProvider, "", "", customEntries)
         list(
             key = C.SEARCH_BAR_MODE,
-            title = "搜索结果顶部引擎切换栏",
-            entries = arrayOf("保留浏览器原始切换栏", "隐藏切换栏", "自选显示的搜索引擎"),
+            title = t("Thanh chuyển công cụ tìm kiếm ở đầu kết quả", "Top search engine switcher bar"),
+            entries = arrayOf(
+                t("Giữ nguyên thanh chuyển gốc", "Keep original switcher bar"),
+                t("Ẩn thanh chuyển", "Hide switcher bar"),
+                t("Tự chọn công cụ hiển thị", "Custom selected engines"),
+            ),
             entryValues = arrayOf(C.ORIGINAL, C.SEARCH_BAR_HIDDEN, C.SEARCH_BAR_CUSTOM),
             default = C.ORIGINAL,
-            summary = "自选模式始终保留浏览器当前默认引擎；其他引擎可选。隐藏模式隐藏整栏；更改后重启浏览器",
+            summary = t("Chế độ tự chọn luôn giữ công cụ mặc định hiện tại; khởi động lại trình duyệt để áp dụng", "Custom mode always keeps current default engine; restart browser to apply"),
             notify = true,
         )
         (listOf(C.SearchEngine(C.BING, "Bing", ""), C.SearchEngine(C.GOOGLE, "Google", "")) + customEngines).forEach { engine ->
             switch(
                 key = C.searchBarEngineKey(engine.id),
-                title = "切换栏显示 ${engine.label}",
-                summary = "仅自选模式；此项若为浏览器当前默认则仍保留；仅一个引擎时栏自动隐藏",
+                title = t("Hiện ${engine.label} trên thanh chuyển", "Show ${engine.label} in switcher bar"),
+                summary = t("Chỉ dùng ở chế độ tự chọn", "Custom mode only"),
                 default = true,
                 notify = true,
             )
@@ -140,35 +151,35 @@ object OplusBrowserPage {
         C.nativeSearchBarChoices.forEach { (id, label) ->
             switch(
                 key = C.searchBarEngineKey(id),
-                title = "切换栏显示 $label（原生）",
-                summary = "仅自选模式；若此项是浏览器默认引擎则固定保留；未提供时不添加",
+                title = t("Hiện $label (gốc) trên thanh chuyển", "Show $label (native) in switcher bar"),
+                summary = t("Chỉ dùng ở chế độ tự chọn", "Custom mode only"),
                 default = false,
                 notify = true,
             )
         }
         list(
             key = C.SEARCH_PROVIDER,
-            title = "应用默认搜索引擎（一次性）",
-            entries = (listOf("跟随浏览器设置（含新增引擎）", "Bing", "Google") + customEngines.map { it.label }).toTypedArray(),
+            title = t("Đặt công cụ tìm kiếm mặc định (1 lần)", "Apply default search engine (one-time)"),
+            entries = (listOf(t("Theo cài đặt trình duyệt", "Follow browser settings"), "Bing", "Google") + customEngines.map { it.label }).toTypedArray(),
             entryValues = (listOf(C.ORIGINAL, C.BING, C.GOOGLE) + customEngines.map {
-                // Keep an old saved hash ID visibly selected until the user changes it.
                 if (savedProvider.startsWith("custom_") && savedEngine?.id == it.id) savedProvider else it.id
             }).toTypedArray(),
             default = C.ORIGINAL,
-            summary = "此处显示上次请求，不代表浏览器当前选择。选定并重启后仅同步一次；之后可在 OPPO 浏览器设置中自由更改并保留",
+            summary = t("Đồng bộ 1 lần sau khi khởi động lại trình duyệt", "Synced once after restarting browser"),
             onChange = {
-                // A fresh request survives ORIGINAL → same engine, even if the
-                // browser was not opened between those two module changes.
                 state.set(C.SEARCH_PROVIDER_REVISION, java.util.UUID.randomUUID().toString())
             },
             notify = true,
         )
         editText(
             key = C.SEARCH_CUSTOM_ENGINES,
-            title = "添加、编辑和删除自定义搜索引擎",
-            summary = "每行一个：名称 | https://搜索地址?q=%s",
+            title = t("Thêm/sửa/xóa công cụ tìm kiếm tùy chỉnh", "Add, edit, or delete custom search engines"),
+            summary = t("Mỗi dòng một mục: Tên | https://search?q=%s", "One per line: Name | https://search?q=%s"),
             hint = "DuckDuckGo | https://duckduckgo.com/?q=%s",
-            dialogMessage = "每行添加一条，删除整行即可移除；名称和 URL 都能编辑。保存后会出现在上面的默认搜索引擎列表中。模板必须包含一个 %s。",
+            dialogMessage = t(
+                "Mỗi dòng một công cụ tìm kiếm. Mẫu URL bắt buộc phải có %s.",
+                "One engine per line. URL template must include %s."
+            ),
             maxLines = 14,
             validate = { C.entriesError(it, search = true) },
             onChange = { value ->
@@ -180,7 +191,7 @@ object OplusBrowserPage {
             },
             notify = true,
         )
-        category("下载")
+        category(t("Tải xuống", "Downloads"))
         switch(
             key = "remove_ads_from_download_dialog",
             title = c.getString(R.string.remove_ads_from_download_dialog),
@@ -189,11 +200,11 @@ object OplusBrowserPage {
             key = "remove_ads_at_download_page_bottom",
             title = c.getString(R.string.remove_ads_at_download_page_bottom),
         )
-        category("我的页面")
+        category(t("Trang cá nhân", "Me Page"))
         switch(
             key = C.HIDE_MINE_PROMOS,
-            title = "移除「领现金」及「我的小说」区域",
-            summary = "仅处理「我的」中的小说卡片和领现金按钮，保留登录、账户及其他工具",
+            title = t("Ẩn mục \"Nhận tiền thưởng\" và \"Tiểu thuyết\"", "Remove \"Cash rewards\" and \"My novels\" sections"),
+            summary = t("Giữ nguyên đăng nhập, tài khoản và các công cụ khác", "Keeps login, account, and other tools intact"),
             notify = true,
         )
     }

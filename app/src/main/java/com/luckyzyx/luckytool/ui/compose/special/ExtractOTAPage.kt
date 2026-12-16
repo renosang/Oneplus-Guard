@@ -130,7 +130,7 @@ object ExtractOTAPage {
 
             val noDataText = stringResource(R.string.no_ota_data)
             val copyText = stringResource(android.R.string.copy)
-            val tipsText = if (isZh(c)) "使用此功能时,禁止删除与遗漏数据" else ""
+            val tipsText = ""
             val fullText = if (dataList.isNotEmpty()) formatStringAuto(dataList, "\n") else ""
 
             // 本页自有呈现按主题分派：Miuix 线用 miuix 件，material 线保持原 material3 件（逐行等价）

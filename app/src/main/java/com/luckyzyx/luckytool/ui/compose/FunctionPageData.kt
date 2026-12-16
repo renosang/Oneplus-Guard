@@ -110,12 +110,12 @@ internal object FunctionPageData {
 
     /** App 启动时调用：提前把功能页数据准备好（重复调用等价于一次 [revalidate]） */
     fun preload(context: Context, iconSizePx: Int) {
-        refresh(context.applicationContext, iconSizePx)
+        refresh(context, iconSizePx)
     }
 
     /** 进入功能页 / 全屏搜索时调用：旧快照先渲染，后台重算后替换 */
     fun revalidate(context: Context, iconSizePx: Int) {
-        refresh(context.applicationContext, iconSizePx)
+        refresh(context, iconSizePx)
     }
 
     private fun refresh(context: Context, iconSizePx: Int) {

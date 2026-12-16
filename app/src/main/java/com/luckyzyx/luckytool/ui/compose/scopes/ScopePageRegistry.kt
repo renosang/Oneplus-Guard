@@ -305,7 +305,7 @@ internal fun ScopePageContent(
     val builder = remember(state) { PrefScopeBuilder(state) }
     builder.sendValue = sendValue
     builder.navigate = onNavigate
-    builder.context = LocalContext.current.applicationContext
+    builder.context = LocalContext.current
     builder.beginBuild()
     spec.content(builder)
     builder.computeSegments()
@@ -326,7 +326,7 @@ internal fun ScopePageContent(
     }
 
     val scopeImpl = ScopeContentScopeImpl(
-        context = LocalContext.current.applicationContext,
+        context = LocalContext.current,
         state = state,
         listState = listState,
         highlighted = { builder.highlightSlot.value },
@@ -389,7 +389,7 @@ object ScopePageRegistry {
     fun buildIndex(context: Context, spec: ScopePageSpec): List<PrefIndexItem> = try {
         val state = PrefState.of(context.applicationContext, spec.prefsName)
         val builder = PrefScopeBuilder(state)
-        builder.context = context.applicationContext
+        builder.context = context
         builder.beginBuild()
         spec.content(builder)
         builder.snapshotIndex()

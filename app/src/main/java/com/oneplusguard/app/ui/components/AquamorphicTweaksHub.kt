@@ -135,7 +135,14 @@ fun AquamorphicTweaksHub(
     onShowMessage: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
+    val baseContext = LocalContext.current
+    val context = remember(baseContext, language) {
+        val targetLocale = if (language == AppLanguage.VI) java.util.Locale("vi", "VN") else java.util.Locale.ENGLISH
+        val config = android.content.res.Configuration(baseContext.resources.configuration).apply {
+            setLocale(targetLocale)
+        }
+        baseContext.createConfigurationContext(config)
+    }
     val colors = AquamorphicTheme.colors
     val isVi = language == AppLanguage.VI
     val coroutineScope = rememberCoroutineScope()
@@ -144,8 +151,8 @@ fun AquamorphicTweaksHub(
     val snapshot by FunctionPageData.snapshot.collectAsStateWithLifecycle()
 
     val iconSizePx = with(androidx.compose.ui.platform.LocalDensity.current) { 38.dp.roundToPx() }
-    LaunchedEffect(context) {
-        FunctionPageData.preload(context.applicationContext, iconSizePx)
+    LaunchedEffect(context, language) {
+        FunctionPageData.revalidate(context, iconSizePx)
     }
 
     val navStack = remember { mutableStateListOf<TweaksNavEntry>() }
@@ -182,7 +189,7 @@ fun AquamorphicTweaksHub(
         }
     }
 
-    CompositionLocalProvider(LocalUiMode provides UiMode.Material) {
+    CompositionLocalProvider(LocalContext provides context, LocalUiMode provides UiMode.Material) {
         if (activeEntry != null) {
             val resolvedKey = ScopePageRegistry.pageTargetMap[activeEntry.pageKey] ?: activeEntry.pageKey
             val spec = ScopePageRegistry[resolvedKey]
@@ -193,10 +200,10 @@ fun AquamorphicTweaksHub(
                 return@CompositionLocalProvider
             }
 
-            val pageState = remember(spec.prefsName, context) {
-                PrefState.of(context.applicationContext, spec.prefsName)
+            val pageState = remember(spec.prefsName, baseContext) {
+                PrefState.of(baseContext.applicationContext, spec.prefsName)
             }
-            val title = activeEntry.titleOverride ?: remember(spec.pageKey, context) {
+            val title = activeEntry.titleOverride ?: remember(spec.pageKey, context, language) {
                 pageTitle(context, spec)
             }
 
