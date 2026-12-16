@@ -739,6 +739,27 @@ object RootUtils {
 
     fun executePowerAction(action: PowerAction): Boolean {
         if (!Shell.getShell().isRoot) return false
+        if (action == PowerAction.REFRESH_ALL) {
+            val activeScopes = runCatching {
+                com.luckyzyx.luckytool.ui.service.XposedServiceBridge.activeScopePackages()
+            }.getOrDefault(emptyList())
+            val skipPkgs = setOf(
+                "android",
+                "system",
+                "com.android.systemui",
+                "com.oneplusguard.app",
+                "com.oneplusguard.app.debug"
+            )
+            val cmds = mutableListOf<String>()
+            val appTargets = (activeScopes + listOf("com.oppo.launcher", "com.android.launcher"))
+                .distinct()
+                .filter { it.isNotBlank() && it !in skipPkgs && it.matches(Regex("[a-zA-Z0-9._]+")) }
+            for (pkg in appTargets) {
+                cmds.add("am force-stop '$pkg' 2>/dev/null || true")
+            }
+            cmds.add("killall com.android.systemui 2>/dev/null || pkill -f com.android.systemui 2>/dev/null || true")
+            return Shell.cmd(*cmds.toTypedArray()).exec().isSuccess
+        }
         val result = Shell.cmd(action.command).exec()
         return result.isSuccess
     }

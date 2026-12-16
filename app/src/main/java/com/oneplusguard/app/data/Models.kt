@@ -242,6 +242,7 @@ enum class PowerAction(
     val command: String,
     val isDangerous: Boolean = false
 ) {
+    REFRESH_ALL("refresh_all"),
     REBOOT("reboot"),
     FASTBOOTD("reboot fastboot"),
     BOOTLOADER("reboot bootloader"),

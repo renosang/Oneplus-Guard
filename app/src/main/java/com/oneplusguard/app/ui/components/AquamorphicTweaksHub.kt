@@ -143,11 +143,11 @@ fun AquamorphicTweaksHub(
         val config = android.content.res.Configuration(baseContext.resources.configuration).apply {
             setLocale(targetLocale)
         }
-        baseContext.createConfigurationContext(config)
+        val localizedRes = baseContext.createConfigurationContext(config).resources
+        LocaleContextWrapper(baseContext, localizedRes)
     }
     val colors = AquamorphicTheme.colors
     val isVi = language == AppLanguage.VI
-    val coroutineScope = rememberCoroutineScope()
 
     val isModuleActive by XposedServiceBridge.isModuleActive.collectAsStateWithLifecycle()
     val snapshot by FunctionPageData.snapshot.collectAsStateWithLifecycle()
@@ -160,35 +160,10 @@ fun AquamorphicTweaksHub(
     val navStack = remember { mutableStateListOf<TweaksNavEntry>() }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedCategoryIdx by rememberSaveable { mutableIntStateOf(0) }
-    var showQuickRestartMenu by remember { mutableStateOf(false) }
 
     val activeEntry = navStack.lastOrNull()
     BackHandler(enabled = activeEntry != null) {
         if (navStack.isNotEmpty()) navStack.removeAt(navStack.lastIndex)
-    }
-
-    fun restartPackage(pkg: String, label: String) {
-        if (!isRooted) {
-            onShowMessage(if (isVi) "Cần quyền Root để khởi động lại $label" else "Root required to restart $label")
-            return
-        }
-        coroutineScope.launch {
-            val ok = withContext(Dispatchers.IO) {
-                val cmd = if (pkg == "com.android.systemui") {
-                    "killall com.android.systemui || pkill -f com.android.systemui"
-                } else {
-                    "am force-stop '$pkg'"
-                }
-                Shell.cmd(cmd).exec().isSuccess
-            }
-            onShowMessage(
-                if (ok) {
-                    if (isVi) "Đã khởi động lại $label" else "Restarted $label"
-                } else {
-                    if (isVi) "Không thể khởi động lại $label" else "Failed to restart $label"
-                }
-            )
-        }
     }
 
     CompositionLocalProvider(LocalContext provides context, LocalUiMode provides UiMode.Material) {
@@ -269,39 +244,6 @@ fun AquamorphicTweaksHub(
                             }
                         }
 
-                        if (spec.restartEnabled && spec.packName.isNotBlank() && spec.packName != "android") {
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = if (isRooted) colors.primaryContainer else colors.secondarySurface,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .clickable(enabled = isRooted) {
-                                        restartPackage(spec.packName, title)
-                                    }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.RestartAlt,
-                                        contentDescription = null,
-                                        tint = if (isRooted) colors.primary else colors.textSecondary,
-                                        modifier = Modifier.size(14.dp),
-                                    )
-                                    Text(
-                                        text = if (isVi) "Khởi động lại" else "Restart",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (isRooted) colors.primary else colors.textSecondary,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                    )
-                                }
-                            }
-                        }
-
                         val handler = spec.actionHandler
                         if (spec.topActions.isNotEmpty() && handler != null) {
                             val items = spec.topActions.map { act ->
@@ -337,29 +279,11 @@ fun AquamorphicTweaksHub(
             }
         } else {
             // HUB ROOT VIEW (pinned above FloatingNavBar)
-            val statusColor = if (isModuleActive) colors.success else colors.warning
-            val scopeCount = remember(isModuleActive) {
-                XposedServiceBridge.activeScopePackages().size
-            }
-            val apiVer = remember(isModuleActive) {
-                XposedServiceBridge.frameworkApiVersion.takeIf { it > 0 }
-                    ?: runCatching { YukiHook.Status.Executor.apiVersion }.getOrDefault(0)
-            }
-            val hasRemotePrefs = remember(isModuleActive) {
-                XposedServiceBridge.preferences(ModulePrefs) != null
-            }
-            val statusLabel = if (isModuleActive) {
-                val prefsBadge = if (hasRemotePrefs) "RemotePrefs ✓" else "Local ⚠"
-                "LSPosed API $apiVer · $scopeCount scopes · $prefsBadge"
-            } else {
-                if (isVi) "Chưa kích hoạt trong LSPosed" else "Inactive in LSPosed"
-            }
-
             Column(
                 modifier = modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                // 1. Pinned Compact Control & Global Search Card
+                // 1. Pinned Compact Search & Category Filter Card
                 Surface(
                     shape = RoundedCornerShape(22.dp),
                     color = colors.cardSurface,
@@ -370,92 +294,6 @@ fun AquamorphicTweaksHub(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = statusColor.copy(alpha = 0.12f),
-                                modifier = Modifier.weight(1f, fill = false),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(6.dp)
-                                            .clip(CircleShape)
-                                            .background(statusColor)
-                                    )
-                                    Text(
-                                        text = statusLabel,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = statusColor,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-
-                            Box {
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = if (isRooted) colors.primaryContainer else colors.secondarySurface,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(50))
-                                        .clickable(enabled = isRooted) { showQuickRestartMenu = true }
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.RestartAlt,
-                                            contentDescription = null,
-                                            tint = if (isRooted) colors.primary else colors.textSecondary,
-                                            modifier = Modifier.size(14.dp),
-                                        )
-                                        Text(
-                                            text = if (isVi) "Khởi động lại" else "Restart",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = if (isRooted) colors.primary else colors.textSecondary,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                        )
-                                    }
-                                }
-
-                                DropdownMenu(
-                                    expanded = showQuickRestartMenu,
-                                    onDismissRequest = { showQuickRestartMenu = false },
-                                    containerColor = colors.cardSurface,
-                                ) {
-                                    listOf(
-                                        "com.android.systemui" to "SystemUI",
-                                        "com.android.launcher" to "Launcher",
-                                        "com.android.settings" to "Settings",
-                                        "com.android.packageinstaller" to "Package Installer",
-                                        "com.oplus.ota" to "Software Update (OTA)",
-                                    ).forEach { (pkg, name) ->
-                                        DropdownMenuItem(
-                                            text = { Text(name, color = colors.textPrimary, fontSize = 13.sp) },
-                                            onClick = {
-                                                showQuickRestartMenu = false
-                                                restartPackage(pkg, name)
-                                            },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
                         // Instant Search Pill across ALL 300+ switches & 65+ pages
                         Surface(
                             shape = RoundedCornerShape(50),
@@ -824,6 +662,31 @@ private fun SearchResultCard(
                 tint = colors.textSecondary,
                 modifier = Modifier.size(18.dp),
             )
+        }
+    }
+}
+
+/**
+ * Wraps the host Activity [android.content.Context] while overriding [getResources] with a
+ * locale-configured [android.content.res.Resources] instance so that `LocalActivity.current`,
+ * `findMainActivity()`, `startActivity()`, `CropImageContract`, and `ModalBottomSheet` all
+ * preserve the Activity chain instead of crashing on a bare `ContextImpl`.
+ */
+private class LocaleContextWrapper(
+    base: android.content.Context,
+    private val localizedResources: android.content.res.Resources,
+) : android.content.ContextWrapper(base) {
+    override fun getResources(): android.content.res.Resources = localizedResources
+
+    override fun startActivity(intent: android.content.Intent?) {
+        if (intent == null) return
+        try {
+            super.startActivity(intent)
+        } catch (_: android.util.AndroidRuntimeException) {
+            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { super.startActivity(intent) }
+        } catch (_: android.content.ActivityNotFoundException) {
+            // Swallow missing OEM activity crashes gracefully
         }
     }
 }

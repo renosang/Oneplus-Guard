@@ -45,6 +45,7 @@ import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.SettingsBrightness
@@ -725,18 +726,21 @@ fun PowerMenuBottomSheet(
                 PowerAction.entries.forEach { action ->
                     val accent = if (action.isDangerous) colors.danger else colors.primary
                     val icon = when (action) {
+                        PowerAction.REFRESH_ALL -> Icons.Rounded.Refresh
                         PowerAction.REBOOT -> Icons.Rounded.RestartAlt
                         PowerAction.FASTBOOTD -> Icons.Rounded.Build
                         PowerAction.BOOTLOADER -> Icons.Rounded.DeveloperBoard
                         PowerAction.EDL -> Icons.Rounded.WarningAmber
                     }
                     val title = when (action) {
+                        PowerAction.REFRESH_ALL -> strings.refreshAllTitle
                         PowerAction.REBOOT -> strings.rebootTitle
                         PowerAction.FASTBOOTD -> strings.fastbootdTitle
                         PowerAction.BOOTLOADER -> strings.bootloaderTitle
                         PowerAction.EDL -> strings.edlTitle
                     }
                     val subtitle = when (action) {
+                        PowerAction.REFRESH_ALL -> strings.refreshAllSubtitle
                         PowerAction.REBOOT -> strings.rebootSubtitle
                         PowerAction.FASTBOOTD -> strings.fastbootdSubtitle
                         PowerAction.BOOTLOADER -> strings.bootloaderSubtitle

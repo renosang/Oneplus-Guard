@@ -263,34 +263,6 @@ fun MainScreen(viewModel: MainViewModel) {
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-
-                            val isRooted = state.deviceInfo.isRooted
-                            val badgeColor = if (isRooted) colors.success else colors.danger
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = badgeColor.copy(alpha = 0.14f)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(7.dp)
-                                            .clip(CircleShape)
-                                            .background(badgeColor)
-                                    )
-                                    Text(
-                                        text = if (isRooted) strings.rooted else strings.noRoot,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = badgeColor,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                            }
                         }
 
                         // Max 2 crisp vector buttons separated by 10.dp

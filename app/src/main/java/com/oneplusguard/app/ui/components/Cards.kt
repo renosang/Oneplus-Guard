@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SaveAlt
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -61,6 +62,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.highcapable.yukihookapi.YukiHook
+import com.luckyzyx.luckytool.ui.service.XposedServiceBridge
+import com.luckyzyx.luckytool.utils.ModulePrefs
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -345,7 +351,30 @@ fun DeviceDashboardContent(
             }
         }
 
-        // 2. Uniform-Height 2x2 Hardware & System Specs Grid
+        // 2. Unified Root & LSPosed Status + Hardware & System Specs Grid
+        val isLsposedActive by XposedServiceBridge.isModuleActive.collectAsStateWithLifecycle()
+        val lsposedScopeCount = remember(isLsposedActive) {
+            XposedServiceBridge.activeScopePackages().size
+        }
+        val lsposedApiVer = remember(isLsposedActive) {
+            XposedServiceBridge.frameworkApiVersion.takeIf { it > 0 }
+                ?: runCatching { YukiHook.Status.Executor.apiVersion }.getOrDefault(0)
+        }
+        val lsposedRemoteOk = remember(isLsposedActive) {
+            XposedServiceBridge.preferences(ModulePrefs) != null
+        }
+        val lsposedColor = if (isLsposedActive) colors.success else colors.warning
+        val lsposedValue = if (isLsposedActive) {
+            if (lsposedApiVer > 0) "API $lsposedApiVer · $lsposedScopeCount scopes" else "$lsposedScopeCount scopes"
+        } else {
+            if (language == AppLanguage.VI) "Chưa kích hoạt" else "Inactive"
+        }
+        val lsposedSubtitle = if (isLsposedActive) {
+            if (lsposedRemoteOk) "RemotePrefs ✓" else "Local ⚠"
+        } else {
+            if (language == AppLanguage.VI) "Bật module trong LSPosed" else "Enable in LSPosed"
+        }
+
         val vabColor = when (info.vabStatus.state) {
             VabState.IDLE -> colors.success
             VabState.OTA_PENDING_REBOOT -> colors.primary
@@ -354,6 +383,37 @@ fun DeviceDashboardContent(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Max),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                HardwareSpecTile(
+                    icon = Icons.Rounded.VerifiedUser,
+                    iconTint = if (info.isRooted) colors.success else colors.danger,
+                    label = strings.rootProviderLabel,
+                    value = if (info.isRooted) info.rootMethod else strings.noRoot,
+                    valueColor = if (info.isRooted) colors.success else colors.danger,
+                    subtitle = info.rootVersion.takeIf { it.isNotBlank() },
+                    singleLineValue = true,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+                HardwareSpecTile(
+                    icon = Icons.Rounded.Extension,
+                    iconTint = lsposedColor,
+                    label = "LSPosed",
+                    value = lsposedValue,
+                    valueColor = lsposedColor,
+                    subtitle = lsposedSubtitle,
+                    singleLineValue = true,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -381,42 +441,22 @@ fun DeviceDashboardContent(
                         .fillMaxHeight()
                 )
             }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Max),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                HardwareSpecTile(
-                    icon = Icons.Rounded.VerifiedUser,
-                    iconTint = if (info.isRooted) colors.success else colors.danger,
-                    label = strings.rootProviderLabel,
-                    value = info.rootMethod,
-                    subtitle = info.rootVersion.takeIf { it.isNotBlank() },
-                    singleLineValue = true,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                )
-                val otaTileLabel = if (language == AppLanguage.VI) "Hỗ trợ Virtual A/B" else "Virtual A/B Support"
-                val otaTileValue = when (info.vabStatus.state) {
-                    VabState.IDLE -> if (language == AppLanguage.VI) "Không có tiến trình merge" else "No active merge process"
-                    VabState.OTA_PENDING_REBOOT -> if (language == AppLanguage.VI) "OTA chờ khởi động lại" else "OTA pending reboot"
-                    VabState.MERGING -> if (language == AppLanguage.VI) "Đang hợp nhất phân vùng" else "Merging partitions"
-                    VabState.UNKNOWN -> info.vabStatus.label
-                }
-                HardwareSpecTile(
-                    icon = Icons.Rounded.SystemUpdate,
-                    iconTint = vabColor,
-                    label = otaTileLabel,
-                    value = otaTileValue,
-                    valueColor = vabColor,
-                    singleLineValue = false,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                )
+            val otaTileLabel = if (language == AppLanguage.VI) "Hỗ trợ Virtual A/B" else "Virtual A/B Support"
+            val otaTileValue = when (info.vabStatus.state) {
+                VabState.IDLE -> if (language == AppLanguage.VI) "Không có tiến trình merge" else "No active merge process"
+                VabState.OTA_PENDING_REBOOT -> if (language == AppLanguage.VI) "OTA chờ khởi động lại" else "OTA pending reboot"
+                VabState.MERGING -> if (language == AppLanguage.VI) "Đang hợp nhất phân vùng" else "Merging partitions"
+                VabState.UNKNOWN -> info.vabStatus.label
             }
+            HardwareSpecTile(
+                icon = Icons.Rounded.SystemUpdate,
+                iconTint = vabColor,
+                label = otaTileLabel,
+                value = otaTileValue,
+                valueColor = vabColor,
+                singleLineValue = true,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
 
         // 3. Visual Slot Status Card

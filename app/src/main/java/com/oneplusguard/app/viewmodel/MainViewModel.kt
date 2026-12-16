@@ -1141,9 +1141,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun executePowerAction(action: PowerAction) {
         viewModelScope.launch(Dispatchers.IO) {
+            val isVi = _uiState.value.language == AppLanguage.VI
             val ok = RootUtils.executePowerAction(action)
-            if (!ok) {
-                showSnackbar("Không thể thực thi lệnh '${action.command}' (kiểm tra quyền Root).")
+            if (action == PowerAction.REFRESH_ALL) {
+                showSnackbar(
+                    if (ok) {
+                        if (isVi) "Đã làm mới SystemUI, Launcher và các ứng dụng tùy biến."
+                        else "Refreshed SystemUI, Launcher & tweaked apps."
+                    } else {
+                        if (isVi) "Cần quyền Root để làm mới toàn bộ."
+                        else "Root access is required to refresh all."
+                    }
+                )
+            } else if (!ok) {
+                showSnackbar(
+                    if (isVi) "Không thể thực thi lệnh '${action.command}' (kiểm tra quyền Root)."
+                    else "Failed to execute '${action.command}' (check Root access)."
+                )
             }
         }
     }
