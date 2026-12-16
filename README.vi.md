@@ -146,6 +146,8 @@ Mọi thao tác ghi phân vùng cấp thấp (`dd`) đều trải qua các lớp
 
 - Giao thức truy vấn OTA, bộ trích xuất `payload.bin` qua HTTP Range, bộ phân tích ARB `xbl_config`, trình đọc changelog, danh mục thiết bị `oneplus.json` và chuyển động thanh điều hướng viên thuốc nổi được tham khảo và tùy biến từ [OTA-Pulse](https://github.com/RemuruSama/OTA-Pulse) (Giấy phép Apache-2.0).
 - Động cơ Lời bài hát Fluid Cloud (LSPosed API 100–102), bộ phân tích lời đa nguồn và hook SystemUI được tham khảo và tích hợp từ [Color-lyric](https://github.com/Luckyumimi/Color-lyric) (Giấy phép Apache-2.0).
+- Các tùy biến hệ thống ColorOS / OxygenOS (System, SystemUI, Launcher và ứng dụng hệ thống qua LSPosed / YukiHookAPI) được port trực tiếp từ [LuckyTool-Reborn](https://github.com/Zechariah0825/LuckyTool-Reborn) phát triển từ [luckyzyx/LuckyTool](https://github.com/luckyzyx/LuckyTool) (Giấy phép GNU GPL-3.0).
 - Tầng thực thi lệnh Root sử dụng [topjohnwu/libsu](https://github.com/topjohnwu/libsu).
+- Phát hành theo giấy phép [GNU General Public License v3.0](LICENSE).
 - Nhật ký thay đổi các phiên bản: [CHANGELOG.md](CHANGELOG.md).
 

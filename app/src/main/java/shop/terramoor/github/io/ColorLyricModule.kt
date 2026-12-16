@@ -1,6 +1,7 @@
 package shop.terramoor.github.io
 
 import android.util.Log
+import com.luckyzyx.luckytool.hook.LuckyToolLibXposedEntry
 import io.github.andrealtb.coloroslyrics.provider.universal.UniversalModuleEntry
 import io.github.libxposed.api.XposedModule
 import io.github.libxposed.api.XposedModuleInterface.HotReloadedParam
@@ -14,19 +15,15 @@ import shop.terramoor.github.io.systemui.TerraMoorModule
 
 /**
  * The single Java entry in `java_init.list`. LSPosed only hot reloads a module that declares
- * exactly one entry class, so this one hosts the three parts and forwards every callback to
- * them in the old `java_init.list` order.
- *
- * Hot reload (`autoHotReload`) is accepted only in system_server, where just the built-in lyric
- * search runs ([UniversalModuleEntry]). SystemUI and the player apps decline and keep the old code
- * until they restart: the capsule views and the player hooks can't be retired safely, and
- * restarting those processes is cheap.
+ * exactly one entry class, so this one hosts all parts (Fluid Cloud Lyrics + LuckyTool-Reborn)
+ * and forwards every callback to them cleanly.
  */
 class ColorLyricModule : XposedModule() {
     private val capsule = TerraMoorModule()
     private val builtin = UniversalModuleEntry()
     private val players = HleProviderModule()
-    private val parts = listOf(capsule, builtin, players)
+    private val luckyTool = LuckyToolLibXposedEntry()
+    private val parts = listOf(capsule, builtin, players, luckyTool)
     private var systemServer = false
 
     init {
@@ -47,16 +44,18 @@ class ColorLyricModule : XposedModule() {
 
     override fun onHotReloading(param: HotReloadingParam): Boolean {
         if (!systemServer) return false
-        // SystemUI and player hooks never load in system_server, so only the lyric search has
-        // anything to stop. It only returns after it has stopped.
-        return builtin.onHotReloading(param)
+        val builtinOk = runCatching { builtin.onHotReloading(param) }.getOrDefault(false)
+        val luckyOk = runCatching { luckyTool.onHotReloading(param) }.getOrDefault(false)
+        return builtinOk && luckyOk
     }
 
     override fun onHotReloaded(param: HotReloadedParam) {
         systemServer = true
-        forEach("onModuleLoaded") { if (it !== builtin) it.onModuleLoaded(param) }
-        // Replaces this module's old hooks; there are no others in system_server.
-        builtin.onHotReloaded(param)
+        forEach("onModuleLoaded") { if (it !== builtin && it !== luckyTool) it.onModuleLoaded(param) }
+        runCatching { builtin.onHotReloaded(param) }
+            .onFailure { log(Log.ERROR, TAG, "onHotReloaded failed in UniversalModuleEntry", it) }
+        runCatching { luckyTool.onHotReloaded(param) }
+            .onFailure { log(Log.ERROR, TAG, "onHotReloaded failed in LuckyToolLibXposedEntry", it) }
     }
 
     /** Runs each part separately, so one failing part can't keep the others from loading. */

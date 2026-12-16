@@ -18,9 +18,11 @@ dependencyResolutionManagement {
         google()
         mavenCentral()
         maven { url = uri("https://jitpack.io") }
+        maven { url = uri("https://api.xposed.info") }
+        maven { url = uri("https://raw.githubusercontent.com/HighCapable/maven-repository/main/repository/releases") }
     }
 }
 
 rootProject.name = "OneplusGuard"
-include(":app")
+include(":app", ":hidden-api-stub")
 

@@ -110,6 +110,7 @@ fun CustomizeTabContent(
 ) {
     val colors = AquamorphicTheme.colors
     val isVi = language == AppLanguage.VI
+    var customizeMode by rememberSaveable { mutableIntStateOf(0) } // 0=ColorOS Tweaks, 1=Fluid Cloud Lyrics
     var activeSection by rememberSaveable { mutableIntStateOf(0) } // 0=Lyrics, 1=Display, 2=Effects, 3=Sources
 
     var showPlayersSheet by remember { mutableStateOf(false) }
@@ -140,6 +141,62 @@ fun CustomizeTabContent(
         modifier = modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        // ─────────────────────────────────────────────────────────────────────
+        // 0. AQUAMORPHIC 2-PILL MODE SWITCHER (ColorOS Tweaks | Fluid Cloud Lyrics)
+        // ─────────────────────────────────────────────────────────────────────
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(50))
+                .background(colors.secondarySurface)
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            listOf(
+                if (isVi) "Tùy biến ColorOS" else "ColorOS Tweaks",
+                if (isVi) "Lời bài hát Fluid" else "Fluid Lyrics"
+            ).forEachIndexed { idx, label ->
+                val selected = customizeMode == idx
+                val bg by animateColorAsState(
+                    if (selected) colors.cardSurface else Color.Transparent,
+                    label = "cust_mode_bg_$idx"
+                )
+                val txt by animateColorAsState(
+                    if (selected) colors.primary else colors.textSecondary,
+                    label = "cust_mode_txt_$idx"
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(50))
+                        .background(bg)
+                        .clickable { customizeMode = idx }
+                        .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = label,
+                        fontSize = 12.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        color = txt,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+
+        if (customizeMode == 0) {
+            AquamorphicTweaksHub(
+                language = language,
+                isRooted = isRooted,
+                onShowMessage = onShowMessage,
+                modifier = Modifier.weight(1f).fillMaxWidth()
+            )
+            return@Column
+        }
+
         // ─────────────────────────────────────────────────────────────────────
         // 1. PINNED COMPACT 2-ROW HEADER CARD (Full Title + Status Pill + SystemUI Pill)
         // ─────────────────────────────────────────────────────────────────────

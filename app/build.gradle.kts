@@ -8,7 +8,7 @@ plugins {
 
 android {
     namespace = "com.oneplusguard.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.oneplusguard.app"
@@ -18,6 +18,9 @@ android {
         versionName = "1.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
     }
 
     signingConfigs {
@@ -59,12 +62,14 @@ android {
     }
 
     buildFeatures {
+        aidl = true
         compose = true
         buildConfig = true
     }
 
     androidResources {
         noCompress += "ttf"
+        additionalParameters += listOf("--allow-reserved-package-id", "--package-id", "0x64")
     }
 
     packaging {
@@ -81,6 +86,7 @@ android {
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        freeCompilerArgs.add("-Xcontext-parameters")
     }
 }
 
@@ -137,6 +143,8 @@ dependencies {
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("com.github.topjohnwu.libsu:core:6.0.0")
+    implementation("com.github.topjohnwu.libsu:service:6.0.0")
+    implementation("com.github.topjohnwu.libsu:io:6.0.0")
 
     // OTA Query & Payload Partition Extraction (selectively ported from OTA-Pulse)
     implementation("com.squareup.okhttp3:okhttp:5.3.2")
@@ -146,13 +154,33 @@ dependencies {
     implementation("org.tukaani:xz:1.10")
     implementation("org.brotli:dec:0.1.2")
 
-    // Fluid Cloud Lyrics LSPosed API 102 Module (ported from Luckyumimi/Color-lyric, Apache-2.0)
+    // Fluid Cloud Lyrics + LuckyTool-Reborn (ColorOS / OxygenOS LSPosed API 102 Module)
+    compileOnly(project(":hidden-api-stub"))
     compileOnly("io.github.libxposed:api:102.0.0")
     implementation("io.github.libxposed:service:102.0.0")
+
+    implementation(platform("com.highcapable.yukihookapi:yukihook-bom:1.5.0"))
+    implementation("com.highcapable.yukihookapi:yukihook-core")
+    implementation("com.highcapable.yukihookapi:yukihook-runtime-libxposed")
+    implementation("com.highcapable.yukihookapi:yukihook-extension-kavaref")
+
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.10.0")
-    implementation("org.luckypray:dexkit:2.2.0")
-    implementation("com.highcapable.kavaref:kavaref-core:1.0.2")
-    implementation("com.highcapable.kavaref:kavaref-extension:1.0.2")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-protobuf:1.10.0")
+    implementation("org.luckypray:dexkit:2.3.0")
+    implementation("org.lsposed.hiddenapibypass:hiddenapibypass:6.2")
+    implementation("com.highcapable.kavaref:kavaref-core:1.1.1")
+    implementation("com.highcapable.kavaref:kavaref-android:1.1.1")
+    implementation("com.highcapable.kavaref:kavaref-extension:1.1.1")
+    implementation("com.highcapable.betterandroid:ui-component:1.1.6")
+    implementation("com.highcapable.betterandroid:ui-extension:1.1.6")
+    implementation("com.highcapable.betterandroid:system-extension:1.1.6")
+    implementation("me.zhanghai.android.appiconloader:appiconloader-iconloaderlib:1.5.0")
+    implementation("com.github.liangjingkanji:Net:3.7.0")
+    implementation("androidx.biometric:biometric:1.1.0")
+    implementation("com.vanniktech:android-image-cropper:4.7.0")
+    implementation("com.github.getActivity:DeviceCompat:2.6")
+    implementation("com.github.getActivity:XXPermissions:28.3")
+
     implementation("io.github.proify.lyricon.lyric:model:0.1.70")
     implementation("io.github.proify.lyricon:subscriber:0.1.70")
     implementation("io.github.proify.lyricon:provider:0.1.70")

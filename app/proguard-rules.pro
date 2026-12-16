@@ -26,3 +26,25 @@
 -dontwarn io.github.libxposed.**
 -dontwarn org.luckypray.dexkit.**
 -dontwarn android.os.ServiceManager
+
+# Keep LuckyTool-Reborn hooks, YukiHookAPI, KavaRef, CorePatch, AIDL & tiles (GNU GPL-3.0)
+-keep class com.luckyzyx.luckytool.hook.** { *; }
+-keep class com.luckyzyx.luckytool.service.** { *; }
+-keep class com.luckyzyx.luckytool.receiver.** { *; }
+-keep class com.luckyzyx.luckytool.data.** { *; }
+-keep class com.luckyzyx.luckytool.I** { *; }
+-keep class org.lsposed.corepatch.** { *; }
+-keep class com.highcapable.yukihookapi.** { *; }
+-keep class com.highcapable.kavaref.** { *; }
+-keep class org.luckypray.dexkit.** { *; }
+-keepattributes *Annotation*,Signature
+
+# Suppress R8 missing-class warnings for compileOnly hidden-api-stub & system classes
+-dontwarn com.oplus.**
+-dontwarn com.android.internal.**
+-dontwarn android.**
+-dontwarn com.highcapable.**
+-dontwarn com.drake.**
+-dontwarn com.hjq.**
+-dontwarn com.canhub.**
+-dontwarn kotlinx.serialization.**

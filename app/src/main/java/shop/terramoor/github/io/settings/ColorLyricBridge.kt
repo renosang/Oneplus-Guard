@@ -13,9 +13,8 @@ import io.github.andrealtb.coloroslyrics.provider.universal.api.AiLyricsConfig
 import io.github.andrealtb.coloroslyrics.provider.universal.api.CandidateLyricsResult
 import io.github.andrealtb.coloroslyrics.provider.universal.api.LyricsSourceAggregator
 import io.github.andrealtb.coloroslyrics.provider.universal.api.SearchCandidate
-import io.github.libxposed.service.TrustedXposedProvider
-import io.github.libxposed.service.XposedService
-import io.github.libxposed.service.XposedServiceHelper
+import com.highcapable.yukihookapi.YukiHook
+import com.luckyzyx.luckytool.ui.service.XposedServiceBridge
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -140,7 +139,7 @@ data class FluidLyricsUiState(
  * Bridge between OnePlus Guard's Material 3 Aquamorphic UI and Color-lyric's
  * LSPosed API 102 runtime (`TrustedXposedProvider`, `CapsuleSettings`, `BuiltinLyricsConfig`).
  */
-object ColorLyricBridge : XposedServiceHelper.OnServiceListener {
+object ColorLyricBridge {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -149,7 +148,6 @@ object ColorLyricBridge : XposedServiceHelper.OnServiceListener {
     val uiState: StateFlow<FluidLyricsUiState> = _uiState.asStateFlow()
 
     @Volatile private var appContext: Application? = null
-    @Volatile private var service: XposedService? = null
     @Volatile private var remotePrefs: SharedPreferences? = null
     private var diagnostics: DiagnosticLog? = null
 
@@ -161,40 +159,30 @@ object ColorLyricBridge : XposedServiceHelper.OnServiceListener {
         runCatching { BuiltinLyricsConfig.install(app) }
         refreshBuiltinConfig(app)
         observeBuiltinEvents()
-        runCatching { XposedServiceHelper.registerListener(this) }
-            .onFailure { err ->
-                diagnostics?.failure("Register XposedServiceHelper listener", err)
-                _uiState.update {
-                    it.copy(
-                        connection = XposedConnectionState.FAILED,
-                        lastError = "registerListener: ${err.javaClass.simpleName}: ${err.message}"
-                    )
+        runCatching {
+            YukiHook.Status.observeFrameworkService { available ->
+                mainHandler.post {
+                    remotePrefs = null
+                    if (available) {
+                        appContext?.let { ctx ->
+                            UniversalAppIo.execute { runCatching { BuiltinLyricsConfig.syncAll(ctx) } }
+                        }
+                    }
+                    refresh()
                 }
             }
+        }.onFailure { err ->
+            diagnostics?.failure("Observe YukiHook framework service", err)
+            _uiState.update {
+                it.copy(
+                    connection = XposedConnectionState.FAILED,
+                    lastError = "observeFrameworkService: ${err.javaClass.simpleName}: ${err.message}"
+                )
+            }
+        }
         mainHandler.postDelayed({
-            if (service == null) refresh()
+            if (!XposedServiceBridge.isAvailable) refresh()
         }, 1200)
-    }
-
-    override fun onServiceBind(service: XposedService) {
-        mainHandler.post {
-            this.service = service
-            this.remotePrefs = null
-            appContext?.let { app ->
-                UniversalAppIo.execute { runCatching { BuiltinLyricsConfig.syncAll(app) } }
-            }
-            refresh()
-        }
-    }
-
-    override fun onServiceDied(service: XposedService) {
-        mainHandler.post {
-            if (this.service === service) {
-                this.service = null
-                this.remotePrefs = null
-                refresh()
-            }
-        }
     }
 
     fun refresh() {
@@ -204,18 +192,19 @@ object ColorLyricBridge : XposedServiceHelper.OnServiceListener {
             runCatching { BuiltinLyricsConfig.syncAll(app) }
         }
         BuiltinLyricsEvents.requestSnapshot(app)
-        val bound = service
-        if (bound == null) {
+        if (!XposedServiceBridge.isAvailable) {
             _uiState.update { it.copy(connection = XposedConnectionState.DISCONNECTED, apiVersion = 0) }
             return
         }
         scope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    val inScope = NativeContract.SYSTEM_UI in bound.scope
-                    val prefs = remotePrefs ?: TrustedXposedProvider.readPreferences(bound, CapsuleSettings.GROUP)
+                    val inScope = NativeContract.SYSTEM_UI in YukiHook.Module.scope.packages
+                    val prefs = remotePrefs
+                        ?: XposedServiceBridge.preferences(CapsuleSettings.GROUP)
+                        ?: throw IllegalStateException("Remote preferences unavailable")
                     remotePrefs = prefs
-                    Triple(inScope, bound.apiVersion, CapsuleSettings.read(prefs))
+                    Triple(inScope, YukiHook.Status.Executor.apiVersion, CapsuleSettings.read(prefs))
                 }
             }
             result.onSuccess { (inScope, apiVer, settings) ->

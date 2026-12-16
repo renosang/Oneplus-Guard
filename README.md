@@ -146,5 +146,7 @@ Every low-level write (`dd`) passes through strict pre-flight and post-write che
 
 - OTA query protocol, `payload.bin` HTTP Range extractor, ARB `xbl_config` parser, changelog parser, `oneplus.json` device catalog, and floating pill navigation motion were referenced and adapted from [OTA-Pulse](https://github.com/RemuruSama/OTA-Pulse) (Apache-2.0 License).
 - Fluid Cloud Lyrics LSPosed API 100–102 engine, multi-source lyrics parsers, and SystemUI capsule hooks were adapted from [Color-lyric](https://github.com/Luckyumimi/Color-lyric) (Apache-2.0 License).
+- ColorOS / OxygenOS system, SystemUI, launcher, and app tweaks (LSPosed / YukiHookAPI hooks) were ported from [LuckyTool-Reborn](https://github.com/Zechariah0825/LuckyTool-Reborn) based on [luckyzyx/LuckyTool](https://github.com/luckyzyx/LuckyTool) (GNU GPL-3.0 License).
 - Root shell execution powered by [topjohnwu/libsu](https://github.com/topjohnwu/libsu).
+- Licensed under [GNU General Public License v3.0](LICENSE).
 - Release history: [CHANGELOG.md](CHANGELOG.md).
