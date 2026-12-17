@@ -209,8 +209,8 @@ val ViStrings = AppStrings(
     backupFolderLabel = "Thư mục sao lưu",
 
     powerMenuTitle = "Tùy chọn nguồn (Root)",
-    refreshAllTitle = "Làm mới tất cả (Khởi động lại UI & Apps)",
-    refreshAllSubtitle = "Áp dụng ngay tùy biến: khởi động lại SystemUI, Launcher và các app trong scope",
+    refreshAllTitle = "Làm mới tùy biến",
+    refreshAllSubtitle = "Khởi động lại UI & ứng dụng",
     rebootTitle = "Khởi động lại",
     rebootSubtitle = "Khởi động lại hệ thống bình thường",
     fastbootdTitle = "Fastbootd (Userspace)",
@@ -326,8 +326,8 @@ val EnStrings = AppStrings(
     backupFolderLabel = "Backup Folder",
 
     powerMenuTitle = "Power Menu (Root)",
-    refreshAllTitle = "Refresh All (Restart UI & Apps)",
-    refreshAllSubtitle = "Apply tweaks now: restart SystemUI, Launcher & scoped ColorOS apps",
+    refreshAllTitle = "Refresh Tweaks",
+    refreshAllSubtitle = "Restart UI & scoped apps",
     rebootTitle = "Reboot",
     rebootSubtitle = "Standard system reboot",
     fastbootdTitle = "Fastbootd (Userspace)",

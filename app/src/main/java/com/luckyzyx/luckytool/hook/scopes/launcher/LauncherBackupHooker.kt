@@ -253,11 +253,11 @@ object LauncherBackupHooker : YukiBaseHooker() {
 
     /** 结果反馈只有桌面 toast（没有回传通道）；成功失败都要有一句中文提示 */
     private fun toastOutcome(command: LauncherCommand, outcome: Outcome) {
-        val label = if (command.action == LauncherBackupUtils.ACTION_BACKUP) "备份" else "恢复"
+        val label = if (command.action == LauncherBackupUtils.ACTION_BACKUP) "Backup" else "Restore"
         val text = when {
-            outcome.ok -> "布局" + label + "完成" + (if (outcome.message.isBlank()) "" else "（" + outcome.message + "）")
+            outcome.ok -> "Layout " + label + " completed" + (if (outcome.message.isBlank()) "" else "（" + outcome.message + "）")
 
-            else -> "布局" + label + "失败：" + outcome.message
+            else -> "Layout " + label + " failed: " + outcome.message
         }
         toast(text)
     }
@@ -479,7 +479,7 @@ object LauncherBackupHooker : YukiBaseHooker() {
         }
         if (outcome.ok) {
             hostContext?.let { LauncherBackupGate.markSuccess(it, startedAt) }
-            toast("自动备份完成" + (if (outcome.message.isBlank()) "" else "（" + outcome.message + "）"))
+            toast("自动备份 completed" + (if (outcome.message.isBlank()) "" else "（" + outcome.message + "）"))
             return
         }
         val delayMs = LauncherBackupGate.providerRetryDelayMs(retriesLeft)
@@ -493,7 +493,7 @@ object LauncherBackupHooker : YukiBaseHooker() {
             return
         }
         //失败必须带上异常原文：真机上看 toast / 日志就能判断是不是没写权限
-        toast("自动备份失败：" + outcome.message)
+        toast("自动备份 failed: " + outcome.message)
     }
 
     /**

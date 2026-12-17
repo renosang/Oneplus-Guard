@@ -52,17 +52,18 @@ class ColorLyricModule : XposedModule() {
     }
 
     override fun onHotReloading(param: HotReloadingParam): Boolean {
-        if (!systemServer) return false
-        val builtinOk = runCatching { builtin.onHotReloading(param) }.getOrDefault(false)
         val luckyOk = runCatching { luckyTool.onHotReloading(param) }.getOrDefault(false)
+        if (!systemServer) return luckyOk
+        val builtinOk = runCatching { builtin.onHotReloading(param) }.getOrDefault(false)
         return builtinOk && luckyOk
     }
 
     override fun onHotReloaded(param: HotReloadedParam) {
-        systemServer = true
         forEach("onModuleLoaded") { if (it !== builtin && it !== luckyTool) it.onModuleLoaded(param) }
-        runCatching { builtin.onHotReloaded(param) }
-            .onFailure { log(Log.ERROR, TAG, "onHotReloaded failed in UniversalModuleEntry", it) }
+        if (systemServer) {
+            runCatching { builtin.onHotReloaded(param) }
+                .onFailure { log(Log.ERROR, TAG, "onHotReloaded failed in UniversalModuleEntry", it) }
+        }
         runCatching { luckyTool.onHotReloaded(param) }
             .onFailure { log(Log.ERROR, TAG, "onHotReloaded failed in LuckyToolLibXposedEntry", it) }
     }

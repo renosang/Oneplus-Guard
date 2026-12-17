@@ -590,7 +590,7 @@ class BrowserHomeReplacement(
             setTextColor(foreground(context))
         }
         private val retryButton = Button(context).apply {
-            text = "重试"
+            text = "Retry"
             setOnClickListener { retry() }
         }
         init {
@@ -607,10 +607,10 @@ class BrowserHomeReplacement(
             if (recoveryShown == state) return
             recoveryShown = state
             status.text = when {
-                returningSearch && recovering -> "搜索+暂未打开，请重试"
-                returningSearch -> "正在返回搜索+…"
-                recovering -> "自定义主页暂未打开，请重试"
-                else -> "正在打开主页…"
+                returningSearch && recovering -> "Search+ is not open yet, please retry"
+                returningSearch -> "Returning to Search+…"
+                recovering -> "Custom homepage is not open yet, please retry"
+                else -> "Opening homepage…"
             }
             retryButton.visibility = if (recovering) View.VISIBLE else View.GONE
         }
@@ -618,7 +618,7 @@ class BrowserHomeReplacement(
 
     private fun buildUrlHome(context: Context, home: Any): View {
         if (RebornBrowserConfig.validHttpUrl(configuredUrl) == null) {
-            return message(context, "主页网址无效，请在 LuckyTool 中重新设置")
+            return message(context, "Invalid homepage URL, please reconfigure in OnePlus Guard")
         }
         val weakHome = WeakReference(home)
         // Successful navigation is automatic. Only a failed/canceled native load
@@ -699,7 +699,7 @@ class BrowserHomeReplacement(
             setBackgroundColor(background(context))
         }
         container.addView(TextView(context).apply {
-            text = "我的主页"
+            text = "My Homepage"
             textSize = 28f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(fg)

@@ -274,6 +274,9 @@ class StatusBarClock : YukiBaseHooker() {
         }
     }
 
+    private fun isViLocale(context: Context): Boolean =
+        context.resources.configuration.locales[0]?.language.equals("vi", ignoreCase = true)
+
     private fun getFormat(context: Context, format: String, nowTime: Date): String {
         var finalFormat: String = format
         if (finalFormat.contains("NNNN")) finalFormat = finalFormat.replace(
@@ -288,61 +291,79 @@ class StatusBarClock : YukiBaseHooker() {
         if (finalFormat.contains("N")) {
             finalFormat = finalFormat.replace("N", getLunar(context, 1))
         }
-        if (finalFormat.contains("dddd")) finalFormat = finalFormat.replace("dddd", "dd号")
-        if (finalFormat.contains("ddd")) finalFormat = finalFormat.replace("ddd", "d号")
-        if (finalFormat.contains("FF")) finalFormat = finalFormat.replace("FF", getPeriod(nowTime))
+        if (finalFormat.contains("dddd")) finalFormat = finalFormat.replace("dddd", "dd")
+        if (finalFormat.contains("ddd")) finalFormat = finalFormat.replace("ddd", "d")
+        if (finalFormat.contains("FF")) finalFormat = finalFormat.replace("FF", getPeriod(context, nowTime))
         if (finalFormat.contains("GG")) finalFormat =
-            finalFormat.replace("GG", getDiZhiHour(nowTime))
+            finalFormat.replace("GG", getDiZhiHour(context, nowTime))
         return finalFormat
     }
 
-    private fun getPeriod(nowTime: Date): String {
+    private fun getPeriod(context: Context, nowTime: Date): String {
+        val vi = isViLocale(context)
         return when (formatDate("HH", nowTime)) {
-            "00", "01", "02", "03", "04", "05" -> "凌晨"
-            "06", "07", "08", "09", "10", "11" -> "上午"
-            "12" -> "中午"
-            "13", "14", "15", "16", "17" -> "下午"
-            "18" -> "傍晚"
-            "19", "20", "21", "22", "23" -> "晚上"
+            "00", "01", "02", "03", "04", "05" -> if (vi) "Đêm" else "Night"
+            "06", "07", "08", "09", "10", "11" -> if (vi) "Sáng" else "AM"
+            "12" -> if (vi) "Trưa" else "Noon"
+            "13", "14", "15", "16", "17" -> if (vi) "Chiều" else "PM"
+            "18" -> if (vi) "Chiều tối" else "Evening"
+            "19", "20", "21", "22", "23" -> if (vi) "Tối" else "Night"
             else -> ""
         }
     }
 
-    private fun getDiZhiHour(nowTime: Date): String {
-        val diZhiArr = LunarHelperUtils.mDiZhi
-
-        if (diZhiArr.isEmpty()) return ""
-        if (diZhiArr.size != 12) return ""
-
-        val curHour = when (formatDate("HH", nowTime)) {
-            "23", "00" -> diZhiArr[0]
-            "01", "02" -> diZhiArr[1]
-            "03", "04" -> diZhiArr[2]
-            "05", "06" -> diZhiArr[3]
-            "07", "08" -> diZhiArr[4]
-            "09", "10" -> diZhiArr[5]
-            "11", "12" -> diZhiArr[6]
-            "13", "14" -> diZhiArr[7]
-            "15", "16" -> diZhiArr[8]
-            "17", "18" -> diZhiArr[9]
-            "19", "20" -> diZhiArr[10]
-            "21", "22" -> diZhiArr[11]
+    private fun getDiZhiHour(context: Context, nowTime: Date): String {
+        val vi = isViLocale(context)
+        val branches = if (vi) {
+            arrayOf("Tý", "Sửu", "Dần", "Mão", "Thìn", "Tỵ", "Ngọ", "Mùi", "Thân", "Dậu", "Tuất", "Hợi")
+        } else {
+            arrayOf("Zi", "Chou", "Yin", "Mao", "Chen", "Si", "Wu", "Wei", "Shen", "You", "Xu", "Hai")
+        }
+        val branch = when (formatDate("HH", nowTime)) {
+            "23", "00" -> branches[0]
+            "01", "02" -> branches[1]
+            "03", "04" -> branches[2]
+            "05", "06" -> branches[3]
+            "07", "08" -> branches[4]
+            "09", "10" -> branches[5]
+            "11", "12" -> branches[6]
+            "13", "14" -> branches[7]
+            "15", "16" -> branches[8]
+            "17", "18" -> branches[9]
+            "19", "20" -> branches[10]
+            "21", "22" -> branches[11]
             else -> ""
-        }.let { if (it.isNotBlank()) it + "时" else "" }
-        return curHour
+        }
+        return if (branch.isNotBlank()) {
+            if (vi) "Giờ $branch" else branch
+        } else ""
     }
 
     private fun getDate(context: Context, nowTime: Date): String {
+        val vi = isViLocale(context)
         var dateFormat = ""
-        if (isZh(context)) {
-            if (isYear) dateFormat += "YY年"
-            if (isMonth) dateFormat += "M月"
-            if (isDay) dateFormat += "d日"
-            if (isWeek) dateFormat += "E"
-            if (!isHideSpace && !isDoubleRow) dateFormat += " "
+        if (vi) {
+            if (isWeek) {
+                dateFormat += "E"
+                if (!isHideSpace && (isDay || isMonth || isYear)) dateFormat += " "
+            }
+            if (isDay) {
+                dateFormat += "d"
+                if (isMonth || isYear) dateFormat += "/"
+            }
+            if (isMonth) {
+                dateFormat += "M"
+                if (isYear) dateFormat += "/"
+            }
+            if (isYear) {
+                dateFormat += "yy"
+            }
+            if (!isHideSpace && !isDoubleRow && dateFormat.isNotEmpty()) dateFormat += " "
         } else {
-            if (isWeek) dateFormat += "E"
-            if (!isHideSpace && !isDoubleRow) dateFormat += " "
+            if (isWeek) {
+                dateFormat += "E"
+                if (!isHideSpace && (isMonth || isDay || isYear)) dateFormat += " "
+            }
             if (isMonth) {
                 dateFormat += "M"
                 if (isDay || isYear) dateFormat += "/"
@@ -352,9 +373,9 @@ class StatusBarClock : YukiBaseHooker() {
                 if (isYear) dateFormat += "/"
             }
             if (isYear) {
-                dateFormat += "YY"
+                dateFormat += "yy"
             }
-            if (!isHideSpace && !isDoubleRow) dateFormat += " "
+            if (!isHideSpace && !isDoubleRow && dateFormat.isNotEmpty()) dateFormat += " "
         }
         return formatDate(dateFormat, nowTime)
     }
@@ -367,17 +388,16 @@ class StatusBarClock : YukiBaseHooker() {
         if (isSecond) timeFormat += ":ss"
         timeFormat = formatDate(timeFormat, nowTime)
         if (isPeriod) {
-            if (isZh(context)) {
-                period = getPeriod(nowTime)
+            period = getPeriod(context, nowTime)
+            if (isViLocale(context)) {
                 if (!isHideSpace) period += " "
                 timeFormat = period + timeFormat
             } else {
-                period = " " + formatDate("a", nowTime)
-                timeFormat += period
+                timeFormat += if (!isHideSpace) " $period" else period
             }
         }
         if (isDoubleHour) {
-            doubleHour = getDiZhiHour(nowTime)
+            doubleHour = getDiZhiHour(context, nowTime)
             if (!isHideSpace) doubleHour = "$doubleHour "
             timeFormat = doubleHour + timeFormat
         }

@@ -180,6 +180,30 @@ fun AquamorphicTweaksHub(
             val pageState = remember(spec.prefsName, baseContext) {
                 PrefState.of(baseContext.applicationContext, spec.prefsName)
             }
+            val pageRevision by pageState.revision.collectAsStateWithLifecycle()
+            var lastHandledRevision by remember(spec.pageKey) { mutableStateOf(pageRevision) }
+            LaunchedEffect(pageRevision, spec.pageKey) {
+                if (pageRevision == lastHandledRevision) return@LaunchedEffect
+                lastHandledRevision = pageRevision
+                val targetScopes = (spec.scopes.toList() + spec.packName)
+                    .map { it.trim() }
+                    .filter { it.isNotBlank() }
+                    .flatMap { if (it == "android" || it == "system") listOf("android", "system") else listOf(it) }
+                    .distinct()
+                if (targetScopes.isEmpty()) return@LaunchedEffect
+                kotlinx.coroutines.delay(350)
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        val reload = YukiHook.Module.reload
+                        if (!reload.isAvailable) return@runCatching
+                        reload.targets
+                            .filter { it.processName.substringBefore(":") in targetScopes }
+                            .forEach { target ->
+                                reload.request(target, skippedIfUpToDate = false) {}
+                            }
+                    }
+                }
+            }
             val title = activeEntry.titleOverride ?: remember(spec.pageKey, context, language) {
                 pageTitle(context, spec)
             }
