@@ -117,7 +117,7 @@ internal object UniversalLyricHistory {
     }
 
     /** Includes labels that older builds stored already localized. */
-    private val fetchingStatuses = setOf("pending", "fetching", "正在获取", "Fetching")
+    private val fetchingStatuses = setOf("pending", "fetching", "Fetching...", "Fetching")
 
     private val resolvedStatuses = setOf("success", "ready", "noLyric")
 

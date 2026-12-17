@@ -31,7 +31,7 @@ object PredictiveBackUtils {
      * 排查“关掉开关后返回动画依旧缩放/虚化”时必须能区分「写入失败」和「系统不理会」。
      */
     fun apply(context: Context, enable: Boolean): Result<Unit> {
-        if (!isSupported()) return Result.failure(IllegalStateException("SDK ${Build.VERSION.SDK_INT} 不支持预测性返回"))
+        if (!isSupported()) return Result.failure(IllegalStateException("SDK ${Build.VERSION.SDK_INT} does not support predictive back"))
         return runCatching {
             HiddenApiBypass.addHiddenApiExemptions("Landroid/content/pm/ApplicationInfo;")
             classOf<ApplicationInfo>().resolve().firstMethod {
@@ -53,7 +53,7 @@ object PredictiveBackUtils {
         Toast.makeText(
             context,
             if (result.isSuccess) "预测性返回：已写入 ${if (enable) "开启" else "关闭"}，界面已重建"
-            else "预测性返回：写入失败 — ${result.exceptionOrNull()?.message}",
+            else "Predictive back: failed — ${result.exceptionOrNull()?.message}",
             Toast.LENGTH_LONG,
         ).show()
         context.findActivity()?.recreate()

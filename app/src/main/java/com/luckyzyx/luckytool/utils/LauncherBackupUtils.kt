@@ -504,14 +504,14 @@ object LauncherBackupTransfer {
                     if (!target.exists()) {
                         file.inputStream().use { input -> target.outputStream().use { input.copyTo(it) } }
                     }
-                    if (target.length() != file.length()) error("长度不一致")
-                    if (!file.delete()) error("无法删除桌面侧副本")
+                    if (target.length() != file.length()) error("Length mismatch")
+                    if (!file.delete()) error("Cannot delete launcher copy")
                 }.onFailure { throwable ->
                     // 搬不过去的残片不能留在正式目录里冒充一份可用快照
                     if (target.isFile && target.length() != file.length()) runCatching { target.delete() }
                     LogUtils.d(
                         "LauncherBackupTransfer", "adoptHostFallback",
-                        "搬运 " + file.name + " 失败: " + (throwable.message ?: throwable.javaClass.simpleName),
+                        "Moving " + file.name + " failed: " + (throwable.message ?: throwable.javaClass.simpleName),
                     )
                 }
             }
@@ -535,13 +535,13 @@ object LauncherBackupTransfer {
         for (file in legacy) {
             val target = File(dir, file.name.removeSuffix(".zip") + LauncherBackupUtils.FILE_SUFFIX)
             runCatching {
-                if (target.exists()) error("目标已存在 " + target.name)
-                if (!file.renameTo(target)) error("重命名失败")
-                LogUtils.d("LauncherBackupTransfer", "renameLegacyArchives", "改回扩展名 " + file.name)
+                if (target.exists()) error("Target already exists " + target.name)
+                if (!file.renameTo(target)) error("Rename failed")
+                LogUtils.d("LauncherBackupTransfer", "renameLegacyArchives", "Restore extension " + file.name)
             }.onFailure { throwable ->
                 LogUtils.d(
                     "LauncherBackupTransfer", "renameLegacyArchives",
-                    "改写 " + file.name + " 失败: " + (throwable.message ?: throwable.javaClass.simpleName),
+                    "Rewriting " + file.name + " failed: " + (throwable.message ?: throwable.javaClass.simpleName),
                 )
             }
         }

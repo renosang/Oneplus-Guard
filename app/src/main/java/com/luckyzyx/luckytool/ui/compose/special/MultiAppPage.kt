@@ -180,7 +180,7 @@ internal fun LazyItemScope.MultiAppContent(builder: PrefScopeBuilder) {
 
     // 条目内容两线共享，只在容器上分派（同 ScopeScreen 的 listItems 范式）。
     val listItems: LazyListScope.() -> Unit = {
-        itemsIndexed(filterAppInfos, key = { _, info -> info.packageName }) { index, info ->
+        itemsIndexed(filterAppInfos, key = { idx, info -> "${idx}_${info.packageName}" }) { index, info ->
             val enabled = allEnabledInfos.contains(info.packageName)
             
                 MaterialItemContainer(index = index, count = filterAppInfos.size) {

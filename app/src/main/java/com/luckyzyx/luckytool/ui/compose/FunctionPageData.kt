@@ -66,11 +66,75 @@ internal val categoryBadges: Map<String, CategoryBadge> = mapOf(
     "miscellaneous" to CategoryBadge(Icons.Filled.MoreHoriz, Color(0xFF607D8B)),
 )
 
-/** 页标题：登记在覆盖表的页取固定字符串资源，其余取宿主 App 标签（android_related 取 "android" 的标签） */
+private val localizedAppTitles: Map<String, Pair<String, String>> = mapOf(
+    "android" to ("Hệ thống Android" to "Android System"),
+    "com.android.systemui" to ("Giao diện hệ thống" to "System UI"),
+    "com.oppo.launcher" to ("Màn hình chính" to "System Launcher"),
+    "com.android.launcher" to ("Màn hình chính" to "System Launcher"),
+    "com.android.settings" to ("Cài đặt" to "Settings"),
+    "com.oplus.battery" to ("Pin" to "Battery"),
+    "com.android.packageinstaller" to ("Trình cài đặt gói" to "Package Installer"),
+    "com.oplus.camera" to ("Máy ảnh" to "Camera"),
+    "com.oneplus.camera" to ("Máy ảnh" to "Camera"),
+    "com.coloros.gallery3d" to ("Ảnh" to "Photos / Gallery"),
+    "com.oplus.safecenter" to ("Trung tâm bảo mật" to "Security Center"),
+    "com.coloros.safecenter" to ("Trung tâm bảo mật" to "Security Center"),
+    "com.coloros.alarmclock" to ("Đồng hồ" to "Clock"),
+    "com.oplus.notificationmanager" to ("Quản lý thông báo" to "Notification Manager"),
+    "com.coloros.phonemanager" to ("Trình quản lý điện thoại" to "Phone Manager"),
+    "com.oplus.aod" to ("Màn hình luôn bật (AOD)" to "Always-On Display"),
+    "com.oplus.uiengine" to ("Công cụ giao diện (UIEngine)" to "UI Engine"),
+    "com.heytap.themestore" to ("Cửa hàng chủ đề" to "Theme Store"),
+    "com.oplus.themestore" to ("Cửa hàng chủ đề" to "Theme Store"),
+    "com.oplus.games" to ("Trò chơi (Games)" to "Games"),
+    "com.oplus.cosa" to ("Dịch vụ tăng cường ứng dụng" to "App Enhancement (COSA)"),
+    "com.heytap.cloud" to ("Dịch vụ đám mây" to "Cloud Service"),
+    "com.oplus.screenshot" to ("Ảnh chụp màn hình" to "Screenshot"),
+    "com.oplus.ota" to ("Cập nhật phần mềm (OTA)" to "Software Update (OTA)"),
+    "com.heytap.pictorial" to ("Tạp chí màn hình khóa" to "Lock Screen Magazine"),
+    "com.android.mms" to ("Tin nhắn" to "Messages"),
+    "com.android.phone" to ("Dịch vụ điện thoại" to "Phone Services"),
+    "com.android.externalstorage" to ("Bộ nhớ ngoài" to "External Storage"),
+    "com.heytap.browser" to ("Trình duyệt" to "Browser"),
+    "com.oplus.gesture" to ("Cử chỉ & Chuyển động" to "Gestures & Motions"),
+    "com.android.permissioncontroller" to ("Trình điều khiển quyền" to "Permission Controller"),
+    "com.coloros.directui" to ("Nhận diện màn hình (Breeno Touch)" to "Screen Recognition"),
+    "com.heytap.quicksearchbox" to ("Tìm kiếm toàn cục" to "Global Search"),
+    "com.heytap.market" to ("Cửa hàng ứng dụng" to "App Market"),
+    "com.coloros.weather2" to ("Thời tiết" to "Weather"),
+    "com.coloros.calendar" to ("Lịch" to "Calendar"),
+    "com.coloros.smartsidebar" to ("Thanh bên thông minh" to "Smart Sidebar"),
+    "com.oplus.multiapp" to ("Nhân bản ứng dụng" to "App Cloner"),
+    "com.coloros.soundrecorder" to ("Ghi âm" to "Recorder"),
+    "com.oplus.audiomonitor" to ("Ghi âm cuộc gọi bên thứ 3" to "Audio Monitor"),
+    "com.oplus.audio.effectcenter" to ("Hiệu ứng âm thanh" to "Audio Effect Center"),
+    "com.oplus.mediacontroller" to ("Trình điều khiển đa phương tiện" to "Media Controller"),
+    "com.oplus.beaconlink" to ("BeaconLink (Liên lạc không mạng)" to "BeaconLink"),
+    "com.heytap.speechassist" to ("Trợ lý Breeno" to "Breeno Assistant"),
+    "com.oplus.keyboard" to ("Bàn phím Oplus" to "Oplus Keyboard"),
+    "com.oplus.wirelesssettings" to ("Cài đặt không dây" to "Wireless Settings"),
+    "com.heytap.health" to ("Sức khỏe" to "Health"),
+    "com.android.nfc" to ("Dịch vụ NFC" to "NFC Service"),
+    "com.coloros.oshare" to ("O+ Share (Chia sẻ nhanh)" to "O+ Share"),
+    "com.oplus.securitypermission" to ("Quản lý quyền hệ thống" to "Security Permission"),
+    "com.coloros.filemanager" to ("Quản lý tệp" to "File Manager"),
+    "com.oplus.engineermode" to ("Chế độ kỹ sư" to "Engineer Mode"),
+    "com.oplus.claw" to ("Breeno Next (Claw)" to "Breeno Next"),
+    "com.oplus.metis" to ("Fluid Cloud (Metis)" to "Fluid Cloud (Metis)"),
+    "com.oplus.keyguard.clock.base" to ("Đồng hồ màn hình khóa" to "Keyguard Clock"),
+    "com.oplus.keyguard.personality.clocks" to ("Đồng hồ khóa cá nhân hóa" to "Personality Clocks"),
+)
+
+private val cjkPattern = Regex("[\\u4e00-\\u9fff]")
+
+/** 页标题：优先使用字符串资源，再按 EN/VI 本地化映射系统包名，避免国行 ROM 包标签显示中文 */
 internal fun pageTitle(context: Context, spec: ScopePageSpec): String {
     ScopePageRegistry.treeTitleRes[spec.pageKey]?.let { return context.getString(it) }
     val pack = spec.displayPackName ?: if (spec.pageKey == "android_related") "android" else spec.packName
-    return AppUtils(context).getAppLabel(pack).toString()
+    val isVi = context.resources.configuration.locales[0]?.language == "vi"
+    localizedAppTitles[pack]?.let { (vi, en) -> return if (isVi) vi else en }
+    val label = AppUtils(context).getAppLabel(pack).toString()
+    return if (cjkPattern.containsMatchIn(label)) pack else label
 }
 
 /**

@@ -164,7 +164,7 @@ object StatusBarClockPage {
         y/M/d/E/a -> ${formatDate("y/M/d/E/a")}
         yy/yyyy -> ${formatDate("yy/yyyy")}
         M/MM/MMM/MMMM/MMMMM -> ${formatDate("M/MM/MMM/MMMM/MMMMM")}
-        d/dd/ddd/dddd -> ${formatDate("d/dd/d号/dd号")}
+        d/dd/ddd/dddd -> ${formatDate("d/dd")}
         E/EE/EEE/EEEE/EEEEE -> ${formatDate("E/EE/EEE/EEEE/EEEEE")}
         H/HH (0-23) k/kk (1-24) -> ${formatDate("H/HH k/kk")}
         K/KK (0-11) h/hh (1-12) -> ${formatDate("K/KK h/hh")}

@@ -73,13 +73,13 @@ object LauncherBackupSink {
             val placement = runCatching { attempt() }.getOrElse { throwable ->
                 val reason = throwable.message ?: throwable.javaClass.simpleName
                 failures[where] = throwable.javaClass.simpleName + ": " + reason
-                LogUtils.d(TAG, "write", "写法 $where 失败: $reason")
-                YLog.debug("$TAG 写法 $where 落盘失败", throwable)
+                LogUtils.d(TAG, "write", "Write ($where) failed: $reason")
+                YLog.debug("$TAG write ($where) failed", throwable)
                 null
             } ?: continue
             LogUtils.d(
                 TAG, "write",
-                "落盘成功，写法 " + where + " -> " + (placement.uri ?: placement.file),
+                "Saved successfully via " + where + " -> " + (placement.uri ?: placement.file),
             )
             return placement.copy(where = where)
         }
@@ -133,35 +133,35 @@ object LauncherBackupSink {
             put(MediaStore.MediaColumns.MIME_TYPE, MIME_TYPE)
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
-        val target = resolver.insert(collection, pending) ?: error("insert 返回 null")
+        val target = resolver.insert(collection, pending) ?: error("insert returned null")
         runCatching {
             resolver.openOutputStream(target)?.use { output -> output.write(bytes) }
-                ?: error("openOutputStream 返回 null")
+                ?: error("openOutputStream returned null")
             //写完再解除 pending，否则别的应用会先看到半份文件
             val publish = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
             resolver.update(target, publish, null, null)
             val landed = mediaNameAndSize(resolver, target)
-            if (landed.second <= 0L) error("写入后回读大小为 0")
+            if (landed.second <= 0L) error("Read-back size is 0 after write")
             // 名字必须还是我们要的那个：被媒体库改写过的文件 app 侧认不出（只列 .ltbackup），
             // 与其留一份看不见的备份，不如按失败处理，交给下一档按原名落盘
-            landed.first?.takeIf { it != displayName }?.let { error("文件名被改写为 " + it) }
+            landed.first?.takeIf { it != displayName }?.let { error("Filename rewritten to " + it) }
         }.onFailure { throwable ->
             //失败的残行用户看不到，但会一直占配额
             runCatching { resolver.delete(target, null, null) }
-                .onFailure { YLog.debug("$TAG 清理投稿残行失败: $target", it) }
+                .onFailure { YLog.debug("$TAG cleanup failed: $target", it) }
         }.getOrThrow()
         return Placement(uri = target, collection = collection)
     }
 
-    /** 文件写法：目录不可用或长度对不上一律算失败，交给下一个写法 */
+    /** 文件写法：Directory unavailable或长度对不上一律算失败，交给下一个写法 */
     private fun filePlacement(root: File?, displayName: String, bytes: ByteArray): Placement {
-        val base = root ?: error("目录不可用")
+        val base = root ?: error("Directory unavailable")
         val dir = File(base, SNAPSHOT_DIR)
-        if (!dir.isDirectory && !dir.mkdirs()) error("无法创建目录 " + dir.absolutePath)
+        if (!dir.isDirectory && !dir.mkdirs()) error("Cannot create directory " + dir.absolutePath)
         val file = File(dir, displayName)
         file.outputStream().use { output -> output.write(bytes) }
         if (file.length() != bytes.size.toLong()) {
-            error("写入长度不一致 " + file.length() + "/" + bytes.size)
+            error("Write length mismatch " + file.length() + "/" + bytes.size)
         }
         return Placement(file = file)
     }
@@ -211,7 +211,7 @@ object LauncherBackupSink {
                     " mediaModule=" + mediaModule +
                     " storageState=" + Environment.getExternalStorageState(),
             )
-        }.onFailure { YLog.debug("$TAG 落盘环境探测失败", it) }
+        }.onFailure { YLog.debug("$TAG storage probe failed", it) }
     }
 
     private fun processName(): String = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {

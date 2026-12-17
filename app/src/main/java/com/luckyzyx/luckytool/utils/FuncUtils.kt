@@ -172,10 +172,16 @@ fun Context.showToast(id: Int, long: Boolean? = false) {
     showToast(getString(id), long)
 }
 
-fun Context.showToast(msg: String, long: Boolean? = false) = if (long == true) {
-    toast(msg, Toast.LENGTH_LONG)
-} else {
-    toast(msg)
+fun Context.showToast(msg: String, long: Boolean? = false) {
+    val appCtx = applicationContext ?: this
+    val duration = if (long == true) Toast.LENGTH_LONG else Toast.LENGTH_SHORT
+    if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+        runCatching { Toast.makeText(appCtx, msg, duration).show() }
+    } else {
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            runCatching { Toast.makeText(appCtx, msg, duration).show() }
+        }
+    }
 }
 
 /**

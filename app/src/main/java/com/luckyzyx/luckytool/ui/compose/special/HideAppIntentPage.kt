@@ -463,7 +463,7 @@ internal fun LazyItemScope.HideAppIntentContent() {
             ) {
                 itemsIndexed(
                     filterAppInfos,
-                    key = { _, info -> info.packageName },
+                    key = { idx, info -> "${idx}_${info.packageName}" },
                 ) { index, info ->
                     MaterialItemContainer(index = index, count = filterAppInfos.size) {
                         IntentAppRow(

@@ -8,7 +8,7 @@ object PlayerBindingPolicy {
     fun isBlocked(packageName: String): Boolean = packageName in BLOCKED
 
     fun blockReason(packageName: String): String? = when (packageName) {
-        in SPECIAL_BLOCKED -> "禁用（需专项适配）"
+        in SPECIAL_BLOCKED -> "Disabled (requires dedicated adapter)"
         else -> null
     }
 

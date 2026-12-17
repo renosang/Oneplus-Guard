@@ -223,21 +223,21 @@ fun DeviceDashboardContent(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // Left: Framed Vector Smartphone Silhouette
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(18.dp))
+                        .clip(RoundedCornerShape(16.dp))
                         .background(heroGradient)
-                        .border(1.dp, colors.primary.copy(alpha = 0.18f), RoundedCornerShape(18.dp))
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        .border(1.dp, colors.primary.copy(alpha = 0.18f), RoundedCornerShape(16.dp))
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     OnePlusPhoneVector(
                         accentColor = colors.primary,
                         frameColor = colors.textPrimary,
-                        modifier = Modifier.size(width = 54.dp, height = 90.dp)
+                        modifier = Modifier.size(width = 46.dp, height = 74.dp)
                     )
                 }
 
@@ -441,34 +441,55 @@ fun DeviceDashboardContent(
                         .fillMaxHeight()
                 )
             }
-            val otaTileLabel = if (language == AppLanguage.VI) "Hỗ trợ Virtual A/B" else "Virtual A/B Support"
-            val otaTileValue = when (info.vabStatus.state) {
-                VabState.IDLE -> if (language == AppLanguage.VI) "Không có tiến trình merge" else "No active merge process"
-                VabState.OTA_PENDING_REBOOT -> if (language == AppLanguage.VI) "OTA chờ khởi động lại" else "OTA pending reboot"
-                VabState.MERGING -> if (language == AppLanguage.VI) "Đang hợp nhất phân vùng" else "Merging partitions"
-                VabState.UNKNOWN -> info.vabStatus.label
-            }
-            HardwareSpecTile(
-                icon = Icons.Rounded.SystemUpdate,
-                iconTint = vabColor,
-                label = otaTileLabel,
-                value = otaTileValue,
-                valueColor = vabColor,
-                singleLineValue = true,
-                modifier = Modifier.fillMaxWidth()
-            )
         }
 
-        // 3. Visual Slot Status Card
+        // 3. Visual Slot Status Card (with inline Virtual A/B pill so Device tab fits cleanly above navbar)
+        val vabPillLabel = when (info.vabStatus.state) {
+            VabState.IDLE -> if (language == AppLanguage.VI) "VAB Sẵn sàng" else "VAB Idle"
+            VabState.OTA_PENDING_REBOOT -> if (language == AppLanguage.VI) "Chờ khởi động lại" else "OTA Pending"
+            VabState.MERGING -> if (language == AppLanguage.VI) "Đang hợp nhất" else "Merging"
+            VabState.UNKNOWN -> info.vabStatus.label
+        }
         AquamorphicCard {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = strings.slotStatusHeader,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.6.sp,
-                    color = colors.textSecondary
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = strings.slotStatusHeader,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.6.sp,
+                        color = colors.textSecondary
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = vabColor.copy(alpha = 0.12f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(vabColor)
+                            )
+                            Text(
+                                text = vabPillLabel,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = vabColor,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),

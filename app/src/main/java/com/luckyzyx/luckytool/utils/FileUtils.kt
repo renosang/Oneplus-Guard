@@ -451,19 +451,19 @@ object FileUtils {
                         when (xmlParser.name) {
                             "mConfigPackage" -> {
                                 val screenFrameRate: String =
-                                    xmlParser.getAttributeValue(null, "rate")
-                                val type: String = xmlParser.getAttributeValue(null, "type")
+                                    xmlParser.getAttributeValue(null, "rate") ?: ""
+                                val type: String = xmlParser.getAttributeValue(null, "type") ?: ""
                                 xmlParser.next()
-                                val text: String = xmlParser.text
+                                val text: String = xmlParser.text ?: ""
                                 if (text.isNotBlank()) {
                                     packages.add(MemcConfigPackage(text, screenFrameRate, type))
                                 }
                             }
 
                             "mConfigActivity" -> {
-                                val type: String = xmlParser.getAttributeValue(null, "type")
+                                val type: String = xmlParser.getAttributeValue(null, "type") ?: ""
                                 xmlParser.next()
-                                val text: String = xmlParser.text
+                                val text: String = xmlParser.text ?: ""
                                 if (text.isNotBlank() && text.contains("/")) {
                                     val packName = text.substringBefore("/")
                                     val activity = text.substringAfter("/")
@@ -479,9 +479,7 @@ object FileUtils {
                 eventType = xmlParser.next()
             }
             inputStream.close()
-        } catch (e: XmlPullParserException) {
-            e.printStackTrace()
-        } catch (e: IOException) {
+        } catch (e: Throwable) {
             e.printStackTrace()
         }
     }

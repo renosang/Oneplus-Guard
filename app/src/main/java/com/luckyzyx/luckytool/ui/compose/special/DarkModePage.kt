@@ -262,7 +262,7 @@ internal fun LazyItemScope.DarkModeContent(builder: PrefScopeBuilder) {
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(0.dp),
             ) {
-                itemsIndexed(filterAppInfos, key = { _, info -> info.packageName }) { index, info ->
+                itemsIndexed(filterAppInfos, key = { idx, info -> "${idx}_${info.packageName}" }) { index, info ->
                     MaterialItemContainer(index = index, count = filterAppInfos.size) {
                         DarkModeAppRow(
                             info = info,

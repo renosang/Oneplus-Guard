@@ -252,7 +252,7 @@ class IntentUtils(val context: Context) {
     /**
      * 启动后台挂机服务(听剧模式)
      */
-    @DeprecatedSinceApi(Build.VERSION_CODES.VANILLA_ICE_CREAM, "仅支持在C14.1及以下使用")
+    @DeprecatedSinceApi(Build.VERSION_CODES.VANILLA_ICE_CREAM, "Supported only on ColorOS 14.1 and below")
     fun startBackgroundRunServiceV14() {
         try {
             Intent("oplus.intent.action.BACKGROUND_STREAM_SERVICE").apply {

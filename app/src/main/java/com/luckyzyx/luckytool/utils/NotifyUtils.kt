@@ -24,9 +24,9 @@ object NotifyUtils {
     /**通知权限*/
     private const val POST_NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS"
 
-    /**默认通知渠道*/
+    /**Default Notification渠道*/
     const val DEFAULT_NOTICE_ID = "default"
-    const val DEFAULT_NOTICE_NAME = "默认通知"
+    const val DEFAULT_NOTICE_NAME = "Default Notification"
     const val DEFAULT_NOTICE_IMPORTANCE = NotificationManager.IMPORTANCE_DEFAULT
 
     /**
@@ -38,8 +38,8 @@ object NotifyUtils {
     fun getDemoNotification(context: Context): Notification {
         return NotificationCompat.Builder(context, DEFAULT_NOTICE_ID)
             .setSmallIcon(R.drawable.ic_baseline_info_24)
-            .setContentTitle("标题")
-            .setContentText("内容")
+            .setContentTitle("Title")
+            .setContentText("Content")
             .setStyle(NotificationCompat.BigTextStyle().bigText(""))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .build()

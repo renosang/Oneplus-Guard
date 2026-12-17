@@ -146,27 +146,30 @@ internal class MemcConfigState(private val context: Context) {
         actLoading = true
         pkgQuery = ""
         actQuery = ""
-        withContext(Dispatchers.IO) {
-            var packages = decodePackages(
-                context.getStringSet(ModulePrefs, CONFIG_PACKAGE_LIST, ArraySet())
-            )
-            var activities = decodeActivities(
-                context.getStringSet(ModulePrefs, CONFIG_ACTIVITY_LIST, ArraySet())
-            )
-            if (packages.isEmpty() || activities.isEmpty()) {
-                resetFromStream(null, "")
-                packages = decodePackages(
+        val (packages, activities) = runCatching {
+            withContext(Dispatchers.IO) {
+                var pkgs = decodePackages(
                     context.getStringSet(ModulePrefs, CONFIG_PACKAGE_LIST, ArraySet())
                 )
-                activities = decodeActivities(
+                var acts = decodeActivities(
                     context.getStringSet(ModulePrefs, CONFIG_ACTIVITY_LIST, ArraySet())
                 )
+                if (pkgs.isEmpty() || acts.isEmpty()) {
+                    resetFromStream(null, "")
+                    pkgs = decodePackages(
+                        context.getStringSet(ModulePrefs, CONFIG_PACKAGE_LIST, ArraySet())
+                    )
+                    acts = decodeActivities(
+                        context.getStringSet(ModulePrefs, CONFIG_ACTIVITY_LIST, ArraySet())
+                    )
+                }
+                pkgs to acts
             }
-            pkgAll = packages
-            actAll = activities
-            applyPkgQuery("")
-            applyActQuery("")
-        }
+        }.getOrElse { ArrayList<MemcConfigPackage>() to ArrayList<MemcConfigActivity>() }
+        pkgAll = packages
+        actAll = activities
+        applyPkgQuery("")
+        applyActQuery("")
         pkgLoading = false
         actLoading = false
     }
@@ -499,7 +502,7 @@ internal fun MemcPackagePanel(
                 ) {
                     itemsIndexed(
                         state.pkgFilter,
-                        key = { _, info -> "${info.packName}|${info.rate}|${info.type}" },
+                        key = { index, info -> "${index}_${info.packName}|${info.rate}|${info.type}" },
                     ) { index, info ->
                         MaterialItemContainer(index = index, count = state.pkgFilter.size) {
                             MaterialListItem(
@@ -562,7 +565,7 @@ internal fun MemcActivityPanel(
                 ) {
                     itemsIndexed(
                         state.actFilter,
-                        key = { _, info -> "${info.packName}|${info.activity}|${info.type}" },
+                        key = { index, info -> "${index}_${info.packName}|${info.activity}|${info.type}" },
                     ) { index, info ->
                         MaterialItemContainer(index = index, count = state.actFilter.size) {
                             MaterialListItem(

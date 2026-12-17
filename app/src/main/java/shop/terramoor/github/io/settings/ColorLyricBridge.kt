@@ -612,9 +612,9 @@ object ColorLyricBridge {
             .substringBefore('|')
             .trim()
         return when {
-            cleaned.equals("QQ", true) || cleaned.contains("QQ音乐") -> "QQ Music"
-            cleaned.equals("NETEASE", true) || cleaned.contains("网易云") -> "NetEase"
-            cleaned.equals("KUGOU", true) || cleaned.contains("酷狗") -> "Kugou"
+            cleaned.equals("QQ", true) || cleaned.contains("QQ Music") -> "QQ Music"
+            cleaned.equals("NETEASE", true) || cleaned.contains("NetEase") -> "NetEase"
+            cleaned.equals("KUGOU", true) || cleaned.contains("KuGou") -> "Kugou"
             cleaned.equals("APPLE_MUSIC", true) || cleaned.contains("苹果音乐") -> "Apple Music"
             cleaned.equals("LRCLIB", true) -> "LRCLIB"
             cleaned.equals("LYRICSPLUS", true) -> "LyricsPlus"

@@ -22,12 +22,12 @@ object BrowserConfig {
 
     fun links(json: String): List<CustomizationPolicy.Link> {
         val array = JSONArray(json)
-        require(array.length() <= CustomizationPolicy.MAX_LINKS) { "最多保存 64 个快捷链接" }
+        require(array.length() <= CustomizationPolicy.MAX_LINKS) { "Maximum 64 shortcuts allowed" }
         val ids = HashSet<String>()
         return (0 until array.length()).map { i ->
             val obj = array.getJSONObject(i)
             CustomizationPolicy.Link(obj.getString("id"), obj.getString("title"), obj.getString("url"))
-                .also { require(ids.add(it.id)) { "快捷链接标识重复" } }
+                .also { require(ids.add(it.id)) { "Duplicate shortcut ID" } }
         }
     }
 
@@ -39,12 +39,12 @@ object BrowserConfig {
 
     fun customEngines(json: String): List<CustomizationPolicy.Engine> {
         val array = JSONArray(json)
-        require(array.length() <= CustomizationPolicy.MAX_ENGINES) { "最多保存 24 个自定义搜索引擎" }
+        require(array.length() <= CustomizationPolicy.MAX_ENGINES) { "Maximum 24 custom search engines allowed" }
         val ids = hashSetOf("bing", "google")
         return (0 until array.length()).map { i ->
             val obj = array.getJSONObject(i)
             CustomizationPolicy.Engine(obj.getString("id"), obj.getString("name"), obj.getString("template"))
-                .also { require(ids.add(it.id)) { "搜索引擎标识重复" } }
+                .also { require(ids.add(it.id)) { "Duplicate search engine ID" } }
         }
     }
 
